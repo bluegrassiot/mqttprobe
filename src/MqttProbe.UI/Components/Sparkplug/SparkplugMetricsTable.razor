@@ -286,7 +286,7 @@
 
     private static bool IsWritable(SpbMetricSnapshot metric) =>
         SparkplugMetricValueEncoder.IsWritable(metric.DataType)
-        && !SparkplugControlMetrics.IsControlMetric(metric.Name);
+        && !SparkplugControlMetrics.IsWriteProtected(metric.Name);
 
     private Task AddToChart(SparkplugMetricRow row, ChartFieldSelection selection) =>
         OnAddToChart.InvokeAsync(new SparkplugChartSelection(

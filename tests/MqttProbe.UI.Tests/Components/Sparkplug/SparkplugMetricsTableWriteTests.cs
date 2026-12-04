@@ -95,6 +95,14 @@ public sealed class SparkplugMetricsTableWriteTests : BunitTestContext
     }
 
     [Test]
+    public void WriteButton_HiddenForBirthDeathSequence()
+    {
+        var cut = RenderTable(SparkplugMetricViewMode.Flat, allowWrites: true, Metric("bdSeq", "uint64"));
+
+        Row(cut, "bdSeq").QuerySelector(WriteSelector).Should().BeNull();
+    }
+
+    [Test]
     public void WriteButton_WhenWritesAreOff_IsDisabledAndPointsAtTheSetting()
     {
         var cut = RenderTable(SparkplugMetricViewMode.Flat, allowWrites: false, Metric("Setpoint", "int32"));

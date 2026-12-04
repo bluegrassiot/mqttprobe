@@ -122,6 +122,45 @@ public static class SparkplugAliasResolver
             return CollectMetricNames(parsed, node.AliasMap);
     }
 
+    // Provenance is immutable per message and is only captured while the live topology can
+    // still prove the alias map belongs to that message's own birth and connection epoch.
+    public static SparkplugMetricProvenance? ResolveProvenance(
+        string topic,
+        DecodedPayloadEnvelope envelope,
+        ISparkplugTopologyService? topology,
+        long? connectionEpoch,
+        bool aliasNamesEnabled)
+    {
+        if (topology is null
+            || envelope.FormatId != "sparkplug-b"
+            || envelope.IsFailure)
+            return null;
+
+        var parsed = ParseMetricPayload(envelope);
+        if (parsed is null)
+            return null;
+
+        var aliases = aliasNamesEnabled
+            ? parsed.Metrics.Where(metric => metric.Alias != 0)
+                .Select(metric => metric.Alias)
+                .Distinct()
+                .ToArray()
+            : [];
+        var names = parsed.Metrics
+            .Where(metric => !string.IsNullOrEmpty(metric.Name))
+            .Select(metric => metric.Name)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
+        var scope = topology.TryGetTrustedMetricScope(
+            topic, parsed.Seq, connectionEpoch, aliases, names);
+        if (scope is null || scope.Aliases.IsEmpty && scope.DatatypesByName.IsEmpty)
+            return null;
+
+        return new SparkplugMetricProvenance(
+            scope.GroupId, scope.NodeId, scope.DeviceId, scope.Aliases, scope.DatatypesByName);
+    }
+
     private static Payload? ParseMetricPayload(DecodedPayloadEnvelope envelope)
     {
         if (envelope.TypedPayload is Payload typed)

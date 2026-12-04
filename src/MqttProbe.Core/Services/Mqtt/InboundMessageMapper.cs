@@ -3,6 +3,7 @@ using MQTTnet;
 using MQTTnet.Packets;
 using MQTTnet.Protocol;
 using MqttProbe.Core.Models.Mqtt;
+using MqttProbe.Core.Models.Sparkplug;
 
 namespace MqttProbe.Core.Services.Mqtt;
 
@@ -10,13 +11,15 @@ internal static class InboundMessageMapper
 {
     public static MqttMessage Map(MqttApplicationMessage source, string payloadText, string topic,
         IReadOnlyDictionary<ulong, string>? aliasNames, string? formatId,
-        ImmutableArray<string> sparkplugMetricNames = default) =>
+        ImmutableArray<string> sparkplugMetricNames = default,
+        SparkplugMetricProvenance? sparkplugProvenance = null) =>
         new(payloadText, topic, source.Retain, source.QualityOfServiceLevel)
         {
             AliasNames = aliasNames,
             SparkplugMetricNames = sparkplugMetricNames.IsDefault
                 ? ImmutableArray<string>.Empty
                 : sparkplugMetricNames,
+            SparkplugProvenance = sparkplugProvenance,
             FormatId = formatId,
             ContentType = ContentType(source),
             ResponseTopic = ResponseTopic(source),

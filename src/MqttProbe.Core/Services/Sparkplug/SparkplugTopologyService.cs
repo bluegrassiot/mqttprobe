@@ -31,6 +31,13 @@ public interface ISparkplugTopologyService
     public void MarkSequenceObservationIncomplete(string topic) { }
     public void RecordSequenceConnectionEpoch(IReadOnlyList<TopologyEvent> events, long? connectionEpoch) { }
     public uint? ResolveAdvertisedDatatype(string groupId, string nodeId, string? deviceId, string metricName) => null;
+
+    public SparkplugMetricScopeSnapshot? TryGetTrustedMetricScope(
+        string topic,
+        ulong? payloadSequence,
+        long? connectionEpoch,
+        IReadOnlyCollection<ulong> aliases,
+        IReadOnlyCollection<string> names) => null;
 }
 
 public sealed partial class SparkplugTopologyService(
@@ -370,6 +377,7 @@ public sealed partial class SparkplugTopologyService(
                     EnsureSequenceTracker(node).Reset(evt.SequenceNumber);
                     node.Sequence = node.SequenceTracker!.Snapshot;
                     node.SequenceEpisodeId++;
+                    node.BirthEpisodeId++;
                     node.SequenceRecoveryInFlightEpisodeId = null;
                     node.SequenceRecoverySentEpisodeId = null;
                     node.SequenceObservationComplete = evt.SequenceNumber is { } baseline && baseline <= byte.MaxValue
@@ -443,33 +451,6 @@ public sealed partial class SparkplugTopologyService(
         }
 
         return metrics.ToArray();
-    }
-
-    private void ApplyDeviceBirth(DeviceBirthEvent evt, SpbMetricSnapshot[] metrics)
-    {
-        lock (_lifecycleGate)
-        {
-            var node = GetOrCreateNode(evt.GroupId, evt.NodeId);
-            var device = node.Devices.GetOrAdd(evt.DeviceId, id => new SpbDevice
-            {
-                DeviceId = id,
-                NodeId = evt.NodeId,
-                GroupId = evt.GroupId
-            });
-
-            lock (device.SyncRoot)
-            {
-                device.Status = SpbNodeStatus.Online;
-                device.LastBirthAt = DateTime.UtcNow;
-                device.AliasMap.Clear();
-                PopulateAliasMap(device.AliasMap, metrics);
-                device.Metrics = metrics;
-            }
-
-            _metricMetadata.Record(evt.GroupId, evt.NodeId, evt.DeviceId, evt.Metrics);
-        }
-
-        TopologyChanged?.Invoke();
     }
 
     private void ApplyDeviceData(string groupId, string nodeId, string deviceId, SpbMetricSnapshot[] newMetrics)

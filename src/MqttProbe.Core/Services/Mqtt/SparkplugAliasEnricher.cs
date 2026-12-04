@@ -1,3 +1,4 @@
+using MqttProbe.Core.Models.Sparkplug;
 using MqttProbe.Core.Services.Configuration;
 using MqttProbe.Core.Services.Plugins.Pipeline;
 using MqttProbe.Core.Services.Sparkplug;
@@ -19,5 +20,23 @@ internal sealed class SparkplugAliasEnricher(ISparkplugSettings sparkplugSetting
         }
 
         return SparkplugAliasResolver.Resolve(topic, result.Envelope, topologyService.Groups);
+    }
+
+    public SparkplugMetricProvenance? ResolveProvenance(
+        string topic, PipelineDecodeResult result, long? connectionEpoch)
+    {
+        if (result.Envelope.FormatId != "sparkplug-b"
+            || result.Envelope.IsFailure
+            || topologyService is null)
+        {
+            return null;
+        }
+
+        return SparkplugAliasResolver.ResolveProvenance(
+            topic,
+            result.Envelope,
+            topologyService,
+            connectionEpoch,
+            sparkplugSettings.Sparkplug.EnrichAliasNames);
     }
 }

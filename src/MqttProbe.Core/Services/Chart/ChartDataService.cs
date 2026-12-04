@@ -24,7 +24,7 @@ public interface IChartDataService : IDisposable
     public void ClearBuffers();
 }
 
-public class ChartDataService(
+public partial class ChartDataService(
     IMqttManagedClient client,
     IJsonFieldExtractor extractor,
     IChartFieldRegistry registry,
@@ -33,7 +33,8 @@ public class ChartDataService(
     ISparkplugSettings sparkplugSettings,
     ISparkplugTopologyService? topologyService = null,
     ILogger<ChartDataService>? logger = null,
-    ITopicExcludeService? topicExcludeService = null)
+    ITopicExcludeService? topicExcludeService = null,
+    IChartReplaySource? replaySource = null)
     : IChartDataService
 {
     private readonly ConcurrentDictionary<Guid, SeriesState> _seriesStates = new();
@@ -70,6 +71,7 @@ public class ChartDataService(
         {
             _epoch++;
             _seriesStates.Clear();
+            ClearReplayPending();
         }
 
         OnDataUpdated?.Invoke();
@@ -106,10 +108,10 @@ public class ChartDataService(
                 // Without a snapshot the first message captures current charts and sees
                 // stopped-time edits anyway; only a captured map can be stale.
                 if (_sourcesInitialized)
-                    _sources = ReconcileSources(_connectionId);
+                    _sources = ReconcileSources(_connectionId, replayPlanned: false, out _);
             }
 
-            client.ApplicationMessageReceivedAsync += MessageHandler;
+            AttachIngress();
             AttachExclusionHooks();
             IsListening = true;
         }
@@ -125,7 +127,7 @@ public class ChartDataService(
         try
         {
             if (!IsListening) return;
-            client.ApplicationMessageReceivedAsync -= MessageHandler;
+            DetachIngress();
             chartSettings.ChartsChanged -= OnChartsChanged;
 
             // Exclusion hooks deliberately survive StopAsync: stopping listening must not
@@ -167,16 +169,33 @@ public class ChartDataService(
         _topicExcludeService.SparkplugExcluded -= OnSparkplugExcluded;
     }
 
-    private Task MessageHandler(MqttApplicationMessageReceivedEventArgs e)
+    private Task MessageHandler(MqttApplicationMessageReceivedEventArgs e) =>
+        ProcessMessageAsync(e, DateTime.UtcNow, retainedSequence: null, storeGeneration: 0,
+            destructiveRevision: 0, ownerConnectionId: null);
+
+    private Task HandleResolvedMessage(ChartMessageOccurrence occurrence)
+    {
+        if (_replaySource is { } source && occurrence.StoreGeneration < source.StoreGeneration)
+            return Task.CompletedTask;
+
+        return ProcessMessageAsync(occurrence.Args, occurrence.Timestamp, occurrence.RetainedSequence,
+            occurrence.StoreGeneration, occurrence.DestructiveRevision, occurrence.OwnerConnectionId);
+    }
+
+    private async Task ProcessMessageAsync(
+        MqttApplicationMessageReceivedEventArgs e, DateTime timestamp, long? retainedSequence,
+        long storeGeneration, long destructiveRevision, Guid? ownerConnectionId)
     {
         var topic = e.ApplicationMessage.Topic;
         var state = CaptureHandlerState();
+        if (ownerConnectionId is { } owner && owner != Guid.Empty && owner != state.ConnectionId)
+            return;
         IDisposable? exclusionGate = null;
         if (_topicExcludeService is { } excludes)
         {
             exclusionGate = excludes.TryEnter(topic);
             if (exclusionGate is null)
-                return Task.CompletedTask;
+                return;
         }
 
         try
@@ -196,11 +215,12 @@ public class ChartDataService(
             }
 
             if (!TryExtractFields(payload, aliasNames, sparkplugTypes, out var fields))
-                return Task.CompletedTask;
+                return;
 
             registry.Update(topic, fields);
 
-            var updated = UpdateBuffers(state, topic, fields, DateTime.UtcNow);
+            var updated = UpdateBuffers(state, topic, fields, timestamp, retainedSequence,
+                storeGeneration, destructiveRevision);
 
             // Released before the notification: a subscriber that calls Add would wait on this gate.
             exclusionGate?.Dispose();
@@ -215,8 +235,6 @@ public class ChartDataService(
         {
             exclusionGate?.Dispose();
         }
-
-        return Task.CompletedTask;
     }
 
     private void OnPurgeExcludedTopic(string filter) =>
@@ -289,40 +307,37 @@ public class ChartDataService(
         return fields.Count > 0;
     }
 
-    private void OnChartsChanged(Guid connectionId)
+    private ImmutableDictionary<Guid, SeriesIdentity> ReconcileSources(
+        Guid connectionId, bool replayPlanned, out List<SeriesIdentityActivation> added)
     {
-        lock (_stateLock)
-        {
-            if (connectionId != _connectionId) return;
-            _sources = ReconcileSources(connectionId);
-            _sourcesInitialized = true;
-        }
-
-        OnDataUpdated?.Invoke();
-    }
-
-    private ImmutableDictionary<Guid, SeriesIdentity> ReconcileSources(Guid connectionId)
-    {
+        added = [];
         var builder = ImmutableDictionary.CreateBuilder<Guid, SeriesIdentity>();
 
         foreach (var config in chartSettings.GetCharts(connectionId))
         {
             foreach (var series in config.Series)
             {
-                if (_sources.TryGetValue(series.Id, out var existing)
-                    && string.Equals(existing.Topic, series.Topic, StringComparison.Ordinal)
-                    && string.Equals(existing.JsonPath, series.JsonPath, StringComparison.Ordinal))
+                if (_sources.TryGetValue(series.Id, out var existing))
                 {
-                    builder[series.Id] = existing with { MaxPoints = config.MaxPoints };
-                    if (_seriesStates.TryGetValue(series.Id, out var state))
-                        state.TrimTo(config.MaxPoints);
+                    if (string.Equals(existing.Topic, series.Topic, StringComparison.Ordinal)
+                        && string.Equals(existing.JsonPath, series.JsonPath, StringComparison.Ordinal))
+                    {
+                        builder[series.Id] = existing with { MaxPoints = config.MaxPoints };
+                        if (_seriesStates.TryGetValue(series.Id, out var state))
+                            state.TrimTo(config.MaxPoints);
+                        continue;
+                    }
+
+                    _seriesStates.TryRemove(series.Id, out _);
+                    builder[series.Id] = new SeriesIdentity(
+                        new object(), series.Topic, series.JsonPath, config.MaxPoints, ReplayPending: false);
                     continue;
                 }
 
-                if (existing is not null)
-                    _seriesStates.TryRemove(series.Id, out _);
-
-                builder[series.Id] = new SeriesIdentity(new object(), series.Topic, series.JsonPath, config.MaxPoints);
+                var identity = new SeriesIdentity(
+                    new object(), series.Topic, series.JsonPath, config.MaxPoints, ReplayPending: replayPlanned);
+                builder[series.Id] = identity;
+                added.Add(new SeriesIdentityActivation(series.Id, identity));
             }
         }
 
@@ -341,42 +356,33 @@ public class ChartDataService(
         foreach (var config in chartSettings.GetCharts(connectionId))
         {
             foreach (var series in config.Series)
-                builder[series.Id] = new SeriesIdentity(new object(), series.Topic, series.JsonPath, config.MaxPoints);
+            {
+                builder[series.Id] = new SeriesIdentity(
+                    new object(), series.Topic, series.JsonPath, config.MaxPoints, ReplayPending: false);
+            }
         }
 
         return builder.ToImmutable();
     }
 
-    private HandlerState CaptureHandlerState()
-    {
-        lock (_stateLock)
-        {
-            if (!_sourcesInitialized)
-            {
-                _sources = CaptureSources(_connectionId);
-                _sourcesInitialized = true;
-            }
-
-            return new HandlerState(_epoch, _connectionId, _sources);
-        }
-    }
-
-    private readonly record struct HandlerState(
-        long Epoch,
-        Guid ConnectionId,
-        ImmutableDictionary<Guid, SeriesIdentity> Sources);
-
-    private sealed record SeriesIdentity(object Token, string Topic, string JsonPath, int MaxPoints);
+    private sealed record SeriesIdentity(
+        object Token, string Topic, string JsonPath, int MaxPoints, bool ReplayPending);
 
     private bool UpdateBuffers(
         HandlerState state,
         string topic,
         IReadOnlyDictionary<string, ExtractedField> fields,
-        DateTime timestamp)
+        DateTime timestamp,
+        long? retainedSequence,
+        long storeGeneration,
+        long destructiveRevision)
     {
         var updated = false;
         foreach (var config in chartSettings.GetCharts(state.ConnectionId))
-            updated |= UpdateBuffersForConfiguration(state, topic, fields, timestamp, config);
+        {
+            updated |= UpdateBuffersForConfiguration(state, topic, fields, timestamp, retainedSequence,
+                storeGeneration, destructiveRevision, config);
+        }
 
         return updated;
     }
@@ -386,6 +392,9 @@ public class ChartDataService(
         string topic,
         IReadOnlyDictionary<string, ExtractedField> fields,
         DateTime timestamp,
+        long? retainedSequence,
+        long storeGeneration,
+        long destructiveRevision,
         ChartConfiguration config)
     {
         var updated = false;
@@ -399,8 +408,11 @@ public class ChartDataService(
                 continue;
 
             var point = new ChartDataPoint(timestamp, extracted.Value);
-            if (TryEnqueue(state, series.Id, series.Topic, series.JsonPath, point))
+            if (TryEnqueue(state, series.Id, series.Topic, series.JsonPath, point, retainedSequence,
+                    storeGeneration, destructiveRevision))
+            {
                 updated = true;
+            }
         }
 
         return updated;
@@ -411,7 +423,10 @@ public class ChartDataService(
         Guid seriesId,
         string topic,
         string jsonPath,
-        ChartDataPoint point)
+        ChartDataPoint point,
+        long? retainedSequence,
+        long storeGeneration,
+        long destructiveRevision)
     {
         lock (_stateLock)
         {
@@ -433,42 +448,28 @@ public class ChartDataService(
                 return false;
             }
 
-            _seriesStates.GetOrAdd(seriesId, static _ => new SeriesState()).Append(point, current.MaxPoints);
+            var seriesState = _seriesStates.GetOrAdd(seriesId, static _ => new SeriesState());
+            if (current.ReplayPending)
+            {
+                if (retainedSequence is { } pendingSequence
+                    && seriesState.ReplayedSequences?.Contains(pendingSequence) == true)
+                {
+                    return false;
+                }
+
+                seriesState.AddPending(new PendingPoint(
+                    retainedSequence, storeGeneration, destructiveRevision, point), current.MaxPoints);
+                return false;
+            }
+
+            if (retainedSequence is { } sequence
+                && seriesState.ReplayedSequences?.Contains(sequence) == true)
+            {
+                return false;
+            }
+
+            seriesState.Append(point, current.MaxPoints);
             return true;
-        }
-    }
-
-    private sealed class SeriesState
-    {
-        private const long NoTicks = 0;
-        // Ticks + 1, so zero means no point yet: one word the lock-free receipt read cannot tear.
-        private long _lastTicks;
-
-        public ConcurrentQueue<ChartDataPoint> Buffer { get; } = new();
-
-        public DateTime? LastTimestamp
-        {
-            get
-            {
-                var ticks = Volatile.Read(ref _lastTicks);
-                return ticks == NoTicks ? null : new DateTime(ticks - 1, DateTimeKind.Utc);
-            }
-        }
-
-        public void Append(ChartDataPoint point, int maxPoints)
-        {
-            Buffer.Enqueue(point);
-            TrimTo(maxPoints);
-            Volatile.Write(ref _lastTicks, point.Timestamp.Ticks + 1);
-        }
-
-        public void TrimTo(int maxPoints)
-        {
-            while (Buffer.Count > maxPoints)
-            {
-                if (!Buffer.TryDequeue(out _))
-                    break;
-            }
         }
     }
 
@@ -477,7 +478,7 @@ public class ChartDataService(
         if (_disposed) return;
         if (disposing)
         {
-            client.ApplicationMessageReceivedAsync -= MessageHandler;
+            DetachIngress();
             chartSettings.ChartsChanged -= OnChartsChanged;
             DetachExclusionHooks();
 

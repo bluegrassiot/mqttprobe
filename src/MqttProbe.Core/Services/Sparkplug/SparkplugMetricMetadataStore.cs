@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.Collections.Immutable;
+using MqttProbe.Core.Models.Sparkplug;
 using MqttProbe.PluginContracts;
 
 namespace MqttProbe.Core.Services.Sparkplug;
@@ -49,6 +51,40 @@ public sealed class SparkplugMetricMetadataStore
             return byAlias;
 
         return scope.DatatypesByName.TryGetValue(name, out var byName) ? byName : null;
+    }
+
+    // Only the facts this occurrence needs are copied: provenance must not pin a full birth map
+    // for every retained message, nor clone one on every message.
+    internal SparkplugMetricScopeSnapshot? Snapshot(
+        string groupId,
+        string nodeId,
+        string? deviceId,
+        IReadOnlyCollection<ulong> aliases,
+        IReadOnlyCollection<string> names)
+    {
+        if (!_scopes.TryGetValue(ScopeKey(groupId, nodeId, deviceId), out var scope))
+            return null;
+
+        var aliasFacts = ImmutableDictionary.CreateBuilder<ulong, SparkplugMetricAlias>();
+        foreach (var alias in aliases)
+        {
+            if (alias != 0 && scope.AliasNames.TryGetValue(alias, out var name))
+                aliasFacts[alias] = new SparkplugMetricAlias(name, scope.DatatypesByAlias.GetValueOrDefault(alias));
+        }
+
+        var nameFacts = ImmutableDictionary.CreateBuilder<string, uint>(StringComparer.Ordinal);
+        foreach (var name in names)
+        {
+            if (!string.IsNullOrEmpty(name)
+                && scope.DatatypesByName.TryGetValue(name, out var datatype)
+                && datatype != 0)
+            {
+                nameFacts[name] = datatype;
+            }
+        }
+
+        return new SparkplugMetricScopeSnapshot(
+            groupId, nodeId, deviceId, aliasFacts.ToImmutable(), nameFacts.ToImmutable());
     }
 
     public void ClearAll() => _scopes.Clear();

@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.Json.Serialization;
 using MQTTnet.Protocol;
+using MqttProbe.Core.Models.Sparkplug;
 
 namespace MqttProbe.Core.Models.Mqtt;
 
@@ -40,6 +41,15 @@ public class MqttMessage
     }
 
     [JsonIgnore]
+    internal long RetainedSequence { get; set; }
+
+    [JsonIgnore]
+    internal Guid? OwnerConnectionId { get; set; }
+
+    [JsonIgnore]
+    internal bool IntentionallyCleared { get; set; }
+
+    [JsonIgnore]
     public TimeSpan? ElapsedSinceBufferStart { get; internal set; }
 
     [JsonIgnore]
@@ -49,6 +59,8 @@ public class MqttMessage
     public TimeSpan? SincePreviousSameTopic { get; internal set; }
 
     public IReadOnlyDictionary<ulong, string>? AliasNames { get; init; }
+
+    public SparkplugMetricProvenance? SparkplugProvenance { get; init; }
 
     public ImmutableArray<string> SparkplugMetricNames { get; init; } = ImmutableArray<string>.Empty;
 

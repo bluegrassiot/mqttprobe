@@ -57,6 +57,7 @@ public static class MqttProbeCoreServiceRegistration
         // scoped even for the single-session hosts so they cannot capture the UI's scoped
         // notifier as a singleton dependency.
         services.AddScoped<IMessageStoreManager, MessageStoreManager>();
+        services.AddScoped<IChartReplaySource>(sp => (IChartReplaySource)sp.GetRequiredService<IMessageStoreManager>());
         services.Add(new ServiceDescriptor(typeof(IMqttOptionsBuilder),
             sp => new MqttOptionsBuilder(sp.GetRequiredService<ICertificateAssetStore>()), session));
         services.Add(new ServiceDescriptor(

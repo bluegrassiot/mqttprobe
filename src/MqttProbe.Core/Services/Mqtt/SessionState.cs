@@ -48,7 +48,7 @@ public class SessionState : ISessionState
         {
             lock (_selectionLock)
             {
-                if (_selectedConnection.Equals(value))
+                if (_selectedConnection.Id == value.Id && _selectedConnection.Equals(value))
                     return;
 
                 _selectedConnection = value;

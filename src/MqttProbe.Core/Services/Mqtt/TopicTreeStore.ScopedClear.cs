@@ -9,17 +9,7 @@ internal sealed partial class TopicTreeStore
     {
         lock (_storeSync)
         {
-            var targets = new Dictionary<MessageStore, HashSet<string>>(ReferenceEqualityComparer.Instance);
-            foreach (var topic in fullTopics)
-            {
-                if (FindNode(topic) is not { } node)
-                    continue;
-
-                if (!targets.TryGetValue(node, out var spellings))
-                    targets[node] = spellings = new HashSet<string>(StringComparer.Ordinal);
-                spellings.Add(topic);
-            }
-
+            var targets = ResolveTopicClearTargets(fullTopics);
             var removedByStore = new Dictionary<MessageStore, HashSet<MqttMessage>>(ReferenceEqualityComparer.Instance);
             var removed = 0;
             foreach (var (node, spellings) in targets)
@@ -34,11 +24,14 @@ internal sealed partial class TopicTreeStore
                 {
                     if (spellings.Contains(message.Topic ?? node.FullTopic ?? string.Empty))
                     {
+                        message.IntentionallyCleared = true;
                         removedHere.Add(message);
                         nodeRemoved++;
                     }
                     else
+                    {
                         kept.Enqueue(message);
+                    }
                 }
 
                 if (nodeRemoved == 0)
@@ -55,6 +48,7 @@ internal sealed partial class TopicTreeStore
             if (removed == 0)
                 return 0;
 
+            _destructiveRevision++;
             _totalMessageCount -= removed;
             ResetTimingIfBufferEmptied(removed);
             RemoveRetentionEntries(removedByStore);
@@ -64,6 +58,22 @@ internal sealed partial class TopicTreeStore
             InvalidateTopicTree();
             return removed;
         }
+    }
+
+    private Dictionary<MessageStore, HashSet<string>> ResolveTopicClearTargets(IReadOnlyList<string> fullTopics)
+    {
+        var targets = new Dictionary<MessageStore, HashSet<string>>(ReferenceEqualityComparer.Instance);
+        foreach (var topic in fullTopics)
+        {
+            if (FindNode(topic) is not { } node)
+                continue;
+
+            if (!targets.TryGetValue(node, out var spellings))
+                targets[node] = spellings = new HashSet<string>(StringComparer.Ordinal);
+            spellings.Add(topic);
+        }
+
+        return targets;
     }
 
     public int ClearMessagesForBranches(IReadOnlyList<TopicBranchTarget> branches)
@@ -94,6 +104,7 @@ internal sealed partial class TopicTreeStore
             if (!changed)
                 return 0;
 
+            _destructiveRevision++;
             RemoveRetentionEntries(removedByStore);
             RecalculateCounters();
             ResetTimingIfBufferEmptied(removed);
@@ -134,11 +145,14 @@ internal sealed partial class TopicTreeStore
             {
                 if (MatchesAnyBranch(targets, message.Topic ?? node.FullTopic ?? string.Empty))
                 {
+                    message.IntentionallyCleared = true;
                     removedHere.Add(message);
                     removed++;
                 }
                 else
+                {
                     kept.Enqueue(message);
+                }
             }
 
             if (removedHere.Count > 0)
@@ -202,6 +216,6 @@ internal sealed partial class TopicTreeStore
 
         _retentionOrder.Clear();
         foreach (var entry in retained)
-            _retentionOrder.Enqueue(entry);
+            _retentionOrder.AddLast(entry);
     }
 }

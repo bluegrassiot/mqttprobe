@@ -69,18 +69,23 @@ internal sealed partial class TopicTreeStore
         }
     }
 
-    public bool TryPublishReplay(ReplayCapture capture, Action publish)
+    public bool TryPublishReplay(ReplayCapture? capture, IChartReplayScope scope, Action<bool> publish)
     {
         lock (_storeSync)
         {
-            if (capture.StoreGeneration != _storeGeneration)
-                return false;
+            var valid = capture is not null;
+            if (capture is not null)
+            {
+                valid = capture.StoreGeneration == _storeGeneration
+                        && !capture.Messages.Any(message =>
+                            message.Message.IntentionallyCleared
+                            || (message.Message.Topic is { } topic
+                                && scope.IsCleared(topic, capture.StoreGeneration,
+                                    capture.DestructiveRevision)));
+            }
 
-            if (capture.Messages.Any(message => message.Message.IntentionallyCleared))
-                return false;
-
-            publish();
-            return true;
+            publish(valid);
+            return valid;
         }
     }
 }

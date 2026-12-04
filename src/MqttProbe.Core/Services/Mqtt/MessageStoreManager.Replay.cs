@@ -17,8 +17,11 @@ public partial class MessageStoreManager
     public ReplayCapture CaptureReplay(ReplayRequest request, Action<ReplayCapture>? onCaptured = null) =>
         _store.CaptureReplay(request, onCaptured);
 
-    public bool TryPublishReplay(ReplayCapture capture, Action publish) =>
-        _store.TryPublishReplay(capture, publish);
+    public IChartReplayScope CreateReplayScope(IReadOnlySet<string> topics) =>
+        _store.CreateReplayScope(topics);
+
+    public bool TryPublishReplay(ReplayCapture? capture, IChartReplayScope scope, Action<bool> publish) =>
+        _store.TryPublishReplay(capture, scope, publish);
 
     private void RaiseCaptureStateChanged()
     {

@@ -142,27 +142,46 @@ public partial class ChartDataService
 
         var request = new ReplayRequest(
             eligible.Select(item => item.Identity.Topic).ToHashSet(StringComparer.Ordinal), connectionId);
-        QueueReplay(() => CaptureAndCompleteReplayAsync(connectionId, epoch, eligible, request));
+        var scope = _replaySource!.CreateReplayScope(request.Topics);
+        QueueReplay(() => CaptureAndCompleteReplayAsync(connectionId, epoch, eligible, request, scope));
     }
 
     private Task CaptureAndCompleteReplayAsync(
-        Guid connectionId, long epoch, List<SeriesIdentityActivation> added, ReplayRequest request)
+        Guid connectionId, long epoch, List<SeriesIdentityActivation> added, ReplayRequest request,
+        IChartReplayScope scope)
     {
-        ReplayCapture capture;
         try
         {
-            capture = _replaySource!.CaptureReplay(request);
-        }
-        catch (Exception ex)
-        {
-            logger?.LogError(ex, "Chart replay capture failed for connection {ConnectionId}", connectionId);
-            if (ApplyPendingAfterInvalidatedReplay(connectionId, epoch, added, capture: null))
-                OnDataUpdated?.Invoke();
+            ReplayCapture capture;
+            try
+            {
+                capture = _replaySource!.CaptureReplay(request);
+            }
+            catch (Exception ex)
+            {
+                logger?.LogError(ex, "Chart replay capture failed for connection {ConnectionId}", connectionId);
+                PublishInvalidated(connectionId, epoch, added, capture: null, scope);
+                return Task.CompletedTask;
+            }
+
+            CompleteReplay(connectionId, epoch, added, capture, scope);
             return Task.CompletedTask;
         }
+        finally
+        {
+            scope.Dispose();
+        }
+    }
 
-        CompleteReplay(connectionId, epoch, added, capture);
-        return Task.CompletedTask;
+    private void PublishInvalidated(
+        Guid connectionId, long epoch, List<SeriesIdentityActivation> added,
+        ReplayCapture? capture, IChartReplayScope scope)
+    {
+        var updated = false;
+        _replaySource!.TryPublishReplay(capture, scope,
+            _ => updated = ApplyPendingAfterInvalidatedReplay(connectionId, epoch, added, capture, scope));
+        if (updated)
+            OnDataUpdated?.Invoke();
     }
 
     private void CancelPendingReplay()
@@ -206,7 +225,8 @@ public partial class ChartDataService
     }
 
     private void CompleteReplay(
-        Guid connectionId, long epoch, List<SeriesIdentityActivation> added, ReplayCapture capture)
+        Guid connectionId, long epoch, List<SeriesIdentityActivation> added, ReplayCapture capture,
+        IChartReplayScope scope)
     {
         ReplayExtraction extraction;
         try
@@ -216,26 +236,40 @@ public partial class ChartDataService
         catch (Exception ex)
         {
             logger?.LogError(ex, "Chart replay extraction failed for connection {ConnectionId}", connectionId);
-            if (ApplyPendingAfterInvalidatedReplay(connectionId, epoch, added, capture: null))
-                OnDataUpdated?.Invoke();
+            PublishInvalidated(connectionId, epoch, added, capture: null, scope);
             return;
         }
 
         var updated = false;
         try
         {
-            var applied = false;
-            var published = _replaySource!.TryPublishReplay(capture,
-                () => applied = ApplyReplayExtraction(connectionId, epoch, added, extraction));
-            updated |= applied;
-
-            if (!published)
-                updated |= ApplyPendingAfterInvalidatedReplay(connectionId, epoch, added, capture);
+            _replaySource!.TryPublishReplay(capture, scope, valid =>
+            {
+                try
+                {
+                    updated = valid
+                        ? ApplyReplayExtraction(connectionId, epoch, added, extraction, scope)
+                        : ApplyPendingAfterInvalidatedReplay(connectionId, epoch, added, capture, scope);
+                }
+                catch (Exception ex)
+                {
+                    logger?.LogError(ex, "Chart replay failed for connection {ConnectionId}", connectionId);
+                    updated = ApplyPendingAfterInvalidatedReplay(connectionId, epoch, added, capture: null, scope);
+                }
+            });
         }
         catch (Exception ex)
         {
             logger?.LogError(ex, "Chart replay failed for connection {ConnectionId}", connectionId);
-            updated |= ApplyPendingAfterInvalidatedReplay(connectionId, epoch, added, capture: null);
+            try
+            {
+                PublishInvalidated(connectionId, epoch, added, capture: null, scope);
+            }
+            catch (Exception publishEx)
+            {
+                logger?.LogError(publishEx,
+                    "Chart replay pending recovery failed for connection {ConnectionId}", connectionId);
+            }
         }
 
         if (updated)
@@ -243,7 +277,8 @@ public partial class ChartDataService
     }
 
     private bool ApplyReplayExtraction(
-        Guid connectionId, long epoch, List<SeriesIdentityActivation> added, ReplayExtraction extraction)
+        Guid connectionId, long epoch, List<SeriesIdentityActivation> added, ReplayExtraction extraction,
+        IChartReplayScope scope)
     {
         lock (_stateLock)
         {
@@ -266,7 +301,8 @@ public partial class ChartDataService
                     extraction.Sequences.GetValueOrDefault(item.SeriesId) ?? [],
                     current.MaxPoints);
                 var points = MergeReplayAndPending(
-                    state, extraction.Points.GetValueOrDefault(item.SeriesId), current.MaxPoints);
+                    state, extraction.Points.GetValueOrDefault(item.SeriesId), current.MaxPoints,
+                    scope, item.Identity.Topic);
                 foreach (var point in points)
                     state.Append(point, current.MaxPoints);
 
@@ -280,24 +316,29 @@ public partial class ChartDataService
     }
 
     private static List<ChartDataPoint> MergeReplayAndPending(
-        SeriesState state, List<ChartDataPoint>? replayPoints, int maxPoints)
+        SeriesState state, List<ChartDataPoint>? replayPoints, int maxPoints,
+        IChartReplayScope scope, string topic)
     {
         var replay = replayPoints ?? [];
-        var result = new List<ChartDataPoint>(replay.Count + state.Pending.Count);
+        var pending = state.Pending
+            .Where(point => !scope.IsCleared(topic, point.StoreGeneration, point.DestructiveRevision))
+            .ToList();
+
+        var result = new List<ChartDataPoint>(replay.Count + pending.Count);
         var replayIndex = 0;
         var pendingIndex = 0;
 
-        while (replayIndex < replay.Count || pendingIndex < state.Pending.Count)
+        while (replayIndex < replay.Count || pendingIndex < pending.Count)
         {
-            if (pendingIndex >= state.Pending.Count
+            if (pendingIndex >= pending.Count
                 || (replayIndex < replay.Count
-                    && replay[replayIndex].Timestamp <= state.Pending[pendingIndex].Point.Timestamp))
+                    && replay[replayIndex].Timestamp <= pending[pendingIndex].Point.Timestamp))
             {
                 result.Add(replay[replayIndex++]);
             }
             else
             {
-                result.Add(state.Pending[pendingIndex++].Point);
+                result.Add(pending[pendingIndex++].Point);
             }
         }
 
@@ -309,7 +350,8 @@ public partial class ChartDataService
     }
 
     private bool ApplyPendingAfterInvalidatedReplay(
-        Guid connectionId, long epoch, List<SeriesIdentityActivation> added, ReplayCapture? capture)
+        Guid connectionId, long epoch, List<SeriesIdentityActivation> added,
+        ReplayCapture? capture, IChartReplayScope scope)
     {
         lock (_stateLock)
         {
@@ -331,12 +373,22 @@ public partial class ChartDataService
                 }
 
                 var state = _seriesStates.GetOrAdd(item.SeriesId, static _ => new SeriesState());
-                var points = capture is null
-                    ? state.Pending
-                    : state.Pending.Where(pending =>
-                        IsNewerThanCapture(pending, capture)
-                        || pending.Sequence is not { } sequence
-                        || replayedSequences?.Contains(sequence) != true).ToList();
+                var points = new List<PendingPoint>(state.Pending.Count);
+                foreach (var pending in state.Pending)
+                {
+                    if (scope.IsCleared(item.Identity.Topic, pending.StoreGeneration, pending.DestructiveRevision))
+                        continue;
+
+                    if (capture is not null
+                        && pending.Sequence is { } sequence
+                        && replayedSequences?.Contains(sequence) == true)
+                    {
+                        continue;
+                    }
+
+                    points.Add(pending);
+                }
+
                 if (points.Count > current.MaxPoints)
                     points = points.GetRange(points.Count - current.MaxPoints, current.MaxPoints);
 
@@ -354,11 +406,6 @@ public partial class ChartDataService
             return updated;
         }
     }
-
-    private static bool IsNewerThanCapture(PendingPoint pending, ReplayCapture capture) =>
-        pending.StoreGeneration > capture.StoreGeneration
-        || (pending.StoreGeneration == capture.StoreGeneration
-            && pending.DestructiveRevision > capture.DestructiveRevision);
 
     private ReplayExtraction ExtractReplayPoints(
         List<SeriesIdentityActivation> added, ReplayCapture capture)

@@ -622,6 +622,31 @@ public class ChartDataServiceBackfillTests
     }
 
     [Test]
+    public async Task EvictedCapturedMessageThenTopicClear_DoesNotPublishSnapshot()
+    {
+        _performance.MaxStoredMessages = 1;
+        var connectionId = Guid.NewGuid();
+        _chart.SetConnection(connectionId);
+        await FireAsync("limits/evicted-then-clear", """{"value": 1}""");
+        var series = new ChartSeries { Topic = "limits/evicted-then-clear", JsonPath = "value" };
+
+        _extractor.BlockNext();
+        await _charts.AddChartAsync(connectionId,
+            new ChartConfiguration { MaxPoints = 100, Series = [series] });
+        (await _extractor.WaitEnteredAsync()).Should().BeTrue();
+
+        await FireAsync("limits/evicted-then-clear", """{"value": 2}""");
+        await _store.ClearMessagesForTopicsAsync(["limits/evicted-then-clear"]);
+        _extractor.Release();
+        await _chart.WaitForReplayAsync();
+
+        _chart.GetPoints(series.Id).Should().BeEmpty();
+
+        await FireAsync("limits/evicted-then-clear", """{"value": 3}""");
+        _chart.GetPoints(series.Id).Select(point => point.Value).Should().Equal(3);
+    }
+
+    [Test]
     public async Task PendingLivePoints_AreBoundedByTheChartPointLimit()
     {
         var connectionId = Guid.NewGuid();
@@ -740,6 +765,203 @@ public class ChartDataServiceBackfillTests
         await _chart.WaitForReplayAsync();
 
         _chart.GetPoints(series.Id).Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task PendingLivePointBeforeScopedClearDuringReplay_IsNotResurrected()
+    {
+        var connectionId = Guid.NewGuid();
+        _chart.SetConnection(connectionId);
+        await FireAsync("limits/pending-clear", """{"value": 1}""");
+        var series = new ChartSeries { Topic = "limits/pending-clear", JsonPath = "value" };
+
+        _extractor.BlockNext();
+        await _charts.AddChartAsync(connectionId,
+            new ChartConfiguration { MaxPoints = 100, Series = [series] });
+        (await _extractor.WaitEnteredAsync()).Should().BeTrue();
+
+        await FireAsync("limits/pending-clear", """{"value": 2}""");
+        await _store.ClearMessagesForTopicsAsync(["limits/pending-clear"]);
+        _extractor.Release();
+        await _chart.WaitForReplayAsync();
+
+        _chart.GetPoints(series.Id).Should().BeEmpty();
+        _chart.PendingPointCount(series.Id).Should().Be(0);
+
+        await FireAsync("limits/pending-clear", """{"value": 3}""");
+        _chart.GetPoints(series.Id).Select(point => point.Value).Should().Equal(3);
+    }
+
+    [Test]
+    public async Task ScopedClearOfAnotherCapturedTopic_KeepsPendingLivePointOnUnaffectedTopic()
+    {
+        var connectionId = Guid.NewGuid();
+        _chart.SetConnection(connectionId);
+        await FireAsync("limits/cleared-captured", """{"value": 1}""");
+        await FireAsync("limits/kept-captured", """{"value": 10}""");
+        var cleared = new ChartSeries { Topic = "limits/cleared-captured", JsonPath = "value" };
+        var kept = new ChartSeries { Topic = "limits/kept-captured", JsonPath = "value" };
+
+        _extractor.BlockNext();
+        await _charts.AddChartAsync(connectionId,
+            new ChartConfiguration { MaxPoints = 100, Series = [cleared, kept] });
+        (await _extractor.WaitEnteredAsync()).Should().BeTrue();
+
+        await FireAsync("limits/kept-captured", """{"value": 11}""");
+        await _store.ClearMessagesForTopicsAsync(["limits/cleared-captured"]);
+        _extractor.Release();
+        await _chart.WaitForReplayAsync();
+
+        _chart.GetPoints(cleared.Id).Should().BeEmpty();
+        _chart.GetPoints(kept.Id).Select(point => point.Value).Should().Equal(11);
+
+        await FireAsync("limits/kept-captured", """{"value": 12}""");
+        _chart.GetPoints(kept.Id).Select(point => point.Value).Should().Equal(11, 12);
+    }
+
+    [Test]
+    public async Task RateLimitedPendingLivePointBeforeScopedClearDuringReplay_IsNotResurrected()
+    {
+        var client = Substitute.For<IMqttManagedClient>();
+        Func<MqttApplicationMessageReceivedEventArgs, Task>? handler = null;
+        client.When(x => x.ApplicationMessageReceivedAsync += Arg.Any<Func<MqttApplicationMessageReceivedEventArgs, Task>>())
+            .Do(x => handler = x.Arg<Func<MqttApplicationMessageReceivedEventArgs, Task>>());
+        var performance = new PerformanceSettings { MaxMessagesPerSecond = 1 };
+        var performanceSettings = Substitute.For<IPerformanceSettings>();
+        performanceSettings.Performance.Returns(performance);
+        var sparkplugSettings = Substitute.For<ISparkplugSettings>();
+        sparkplugSettings.Sparkplug.Returns(new SparkplugSettings { EnrichAliasNames = true });
+        var pipeline = TestPipelineHelper.BuildBuiltInPipeline();
+        using var store = new MessageStoreManager(client, Substitute.For<ILogger<MessageStoreManager>>(),
+            performanceSettings, Substitute.For<IUxMetricsService>(), pipeline, sparkplugSettings);
+        await store.Start();
+        var charts = new ChartSettings(new InMemorySettingsDocument());
+        var extractor = new GateExtractor();
+        var connectionId = Guid.NewGuid();
+        var series = new ChartSeries { Topic = "limits/rate-clear", JsonPath = "value" };
+        using var chart = new ChartDataService(client, extractor, new ChartFieldRegistry(), charts,
+            pipeline, sparkplugSettings, replaySource: store);
+        chart.SetConnection(connectionId);
+        await chart.StartAsync();
+        await handler!(MakeArgs("limits/rate-clear", """{"value": 1}"""));
+
+        extractor.BlockNext();
+        await charts.AddChartAsync(connectionId,
+            new ChartConfiguration { MaxPoints = 100, Series = [series] });
+        (await extractor.WaitEnteredAsync()).Should().BeTrue();
+
+        await handler!(MakeArgs("limits/rate-clear", """{"value": 2}"""));
+        await store.ClearMessagesForTopicsAsync(["limits/rate-clear"]);
+        extractor.Release();
+        await chart.WaitForReplayAsync();
+
+        chart.GetPoints(series.Id).Should().BeEmpty();
+        await client.DisposeAsync();
+    }
+
+    [Test]
+    public async Task PendingLivePointBetweenUnrelatedClearAndTopicClear_IsNotResurrected()
+    {
+        var connectionId = Guid.NewGuid();
+        _chart.SetConnection(connectionId);
+        await FireAsync("limits/cutoff", """{"value": 1}""");
+        await FireAsync("limits/unrelated-first", """{"value": 10}""");
+        await FireAsync("limits/unrelated-second", """{"value": 20}""");
+        var series = new ChartSeries { Topic = "limits/cutoff", JsonPath = "value" };
+
+        _extractor.BlockNext();
+        await _charts.AddChartAsync(connectionId,
+            new ChartConfiguration { MaxPoints = 100, Series = [series] });
+        (await _extractor.WaitEnteredAsync()).Should().BeTrue();
+
+        await _store.ClearMessagesForTopicsAsync(["limits/unrelated-first"]);
+        await FireAsync("limits/cutoff", """{"value": 2}""");
+        await _store.ClearMessagesForTopicsAsync(["limits/cutoff"]);
+        await FireAsync("limits/cutoff", """{"value": 3}""");
+        await _store.ClearMessagesForTopicsAsync(["limits/unrelated-second"]);
+        _extractor.Release();
+        await _chart.WaitForReplayAsync();
+
+        _chart.GetPoints(series.Id).Select(point => point.Value).Should().Equal(3);
+
+        await FireAsync("limits/cutoff", """{"value": 4}""");
+        _chart.GetPoints(series.Id).Select(point => point.Value).Should().Equal(3, 4);
+    }
+
+    [Test]
+    public async Task PendingLivePointOnTopicMissingFromCapture_IsNotReintroducedByClear()
+    {
+        var connectionId = Guid.NewGuid();
+        _chart.SetConnection(connectionId);
+        await FireAsync("limits/captured-other", """{"value": 10}""");
+        var absent = new ChartSeries { Topic = "limits/absent-capture", JsonPath = "value" };
+        var captured = new ChartSeries { Topic = "limits/captured-other", JsonPath = "value" };
+
+        _extractor.BlockNext();
+        await _charts.AddChartAsync(connectionId,
+            new ChartConfiguration { MaxPoints = 100, Series = [absent, captured] });
+        (await _extractor.WaitEnteredAsync()).Should().BeTrue();
+
+        await FireAsync("limits/absent-capture", """{"value": 2}""");
+        await _store.ClearMessagesForTopicsAsync(["limits/absent-capture"]);
+        _extractor.Release();
+        await _chart.WaitForReplayAsync();
+
+        _chart.GetPoints(absent.Id).Should().BeEmpty();
+        _chart.GetPoints(captured.Id).Select(point => point.Value).Should().Equal(10);
+
+        await FireAsync("limits/absent-capture", """{"value": 3}""");
+        _chart.GetPoints(absent.Id).Select(point => point.Value).Should().Equal(3);
+    }
+
+    [Test]
+    public async Task PendingLivePointsBeforeFullClearDuringReplay_AreNotResurrected()
+    {
+        var connectionId = Guid.NewGuid();
+        _chart.SetConnection(connectionId);
+        await FireAsync("limits/full-clear", """{"value": 1}""");
+        var series = new ChartSeries { Topic = "limits/full-clear", JsonPath = "value" };
+
+        _extractor.BlockNext();
+        await _charts.AddChartAsync(connectionId,
+            new ChartConfiguration { MaxPoints = 100, Series = [series] });
+        (await _extractor.WaitEnteredAsync()).Should().BeTrue();
+
+        await FireAsync("limits/full-clear", """{"value": 2}""");
+        await _store.ClearAllMessages();
+        await FireAsync("limits/full-clear", """{"value": 3}""");
+        _extractor.Release();
+        await _chart.WaitForReplayAsync();
+
+        _chart.GetPoints(series.Id).Select(point => point.Value).Should().Equal(3);
+
+        await FireAsync("limits/full-clear", """{"value": 4}""");
+        _chart.GetPoints(series.Id).Select(point => point.Value).Should().Equal(3, 4);
+    }
+
+    [Test]
+    public async Task BranchClearDuringReplay_CutsPendingLivePointOnCoveredTopic()
+    {
+        var connectionId = Guid.NewGuid();
+        _chart.SetConnection(connectionId);
+        await FireAsync("limits/branch/topic", """{"value": 1}""");
+        var series = new ChartSeries { Topic = "limits/branch/topic", JsonPath = "value" };
+
+        _extractor.BlockNext();
+        await _charts.AddChartAsync(connectionId,
+            new ChartConfiguration { MaxPoints = 100, Series = [series] });
+        (await _extractor.WaitEnteredAsync()).Should().BeTrue();
+
+        await FireAsync("limits/branch/topic", """{"value": 2}""");
+        await _store.ClearMessagesForBranchesAsync(
+            [new TopicBranchTarget(TopicBranchKind.Raw, "limits/branch")]);
+        _extractor.Release();
+        await _chart.WaitForReplayAsync();
+
+        _chart.GetPoints(series.Id).Should().BeEmpty();
+
+        await FireAsync("limits/branch/topic", """{"value": 3}""");
+        _chart.GetPoints(series.Id).Select(point => point.Value).Should().Equal(3);
     }
 
     private Task FireAsync(string topic, string payload) => _handler!(MakeArgs(topic, payload));

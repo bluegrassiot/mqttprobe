@@ -111,6 +111,7 @@ internal sealed partial class TopicTreeStore(IPerformanceSettings performanceSet
             _retentionOrder.Clear();
             _storeGeneration++;
             _destructiveRevision++;
+            MarkAllReplayScopes(CurrentOwnership());
             _nodeLimitLogged = false;
             _aliasSpellings.Clear();
             _aliasCharacterCount = 0;
@@ -123,37 +124,6 @@ internal sealed partial class TopicTreeStore(IPerformanceSettings performanceSet
     public void ApplyRetentionLimit()
     {
         lock (_storeSync) { TrimToLimit(); }
-    }
-
-    public void RemoveMatchingTopic(string filter) =>
-        RemoveMatchingTopics(topic => TopicExcludeService.Matches(topic, filter));
-
-    public void RemoveMatchingTopics(Func<string, bool> predicate)
-    {
-        lock (_storeSync)
-        {
-            var removed = false;
-            foreach (var (key, store) in _messageStores.ToArray())
-            {
-                if (!PurgeNode(store, predicate, out var nodeRemoved))
-                    continue;
-
-                removed = true;
-                if (nodeRemoved && _messageStores.TryRemove(key, out _))
-                    _rootTopicCount--;
-            }
-
-            if (!removed)
-                return;
-
-            _destructiveRevision++;
-            RecalculateCounters();
-            RebuildRetentionOrder();
-            if (HasSelection())
-                _selectionContentVersion++;
-            Interlocked.Increment(ref _globalVersion);
-            InvalidateTopicTree();
-        }
     }
 
     private MessageStore? FindNode(string fullTopic)

@@ -10,6 +10,7 @@ internal sealed partial class TopicTreeStore
         lock (_storeSync)
         {
             var targets = ResolveTopicClearTargets(fullTopics);
+            var clearTopics = new HashSet<string>(fullTopics, StringComparer.Ordinal);
             var removedByStore = new Dictionary<MessageStore, HashSet<MqttMessage>>(ReferenceEqualityComparer.Instance);
             var removed = 0;
             foreach (var (node, spellings) in targets)
@@ -46,9 +47,13 @@ internal sealed partial class TopicTreeStore
             }
 
             if (removed == 0)
+            {
+                MarkReplayScopesIfMatched(clearTopics.Contains);
                 return 0;
+            }
 
             _destructiveRevision++;
+            MarkReplayScopes(clearTopics.Contains, CurrentOwnership());
             _totalMessageCount -= removed;
             ResetTimingIfBufferEmptied(removed);
             RemoveRetentionEntries(removedByStore);
@@ -101,10 +106,16 @@ internal sealed partial class TopicTreeStore
                     _rootTopicCount--;
             }
 
+            bool MatchesScopeTopic(string topic) => MatchesAnyBranch(targets, topic);
+
             if (!changed)
+            {
+                MarkReplayScopesIfMatched(MatchesScopeTopic);
                 return 0;
+            }
 
             _destructiveRevision++;
+            MarkReplayScopes(MatchesScopeTopic, CurrentOwnership());
             RemoveRetentionEntries(removedByStore);
             RecalculateCounters();
             ResetTimingIfBufferEmptied(removed);
@@ -113,6 +124,41 @@ internal sealed partial class TopicTreeStore
             Interlocked.Increment(ref _globalVersion);
             InvalidateTopicTree();
             return removed;
+        }
+    }
+
+    public void RemoveMatchingTopic(string filter) =>
+        RemoveMatchingTopics(topic => TopicExcludeService.Matches(topic, filter));
+
+    public void RemoveMatchingTopics(Func<string, bool> predicate)
+    {
+        lock (_storeSync)
+        {
+            var removed = false;
+            foreach (var (key, store) in _messageStores.ToArray())
+            {
+                if (!PurgeNode(store, predicate, out var nodeRemoved))
+                    continue;
+
+                removed = true;
+                if (nodeRemoved && _messageStores.TryRemove(key, out _))
+                    _rootTopicCount--;
+            }
+
+            if (!removed)
+            {
+                MarkReplayScopesIfMatched(predicate);
+                return;
+            }
+
+            _destructiveRevision++;
+            MarkReplayScopes(predicate, CurrentOwnership());
+            RecalculateCounters();
+            RebuildRetentionOrder();
+            if (HasSelection())
+                _selectionContentVersion++;
+            Interlocked.Increment(ref _globalVersion);
+            InvalidateTopicTree();
         }
     }
 

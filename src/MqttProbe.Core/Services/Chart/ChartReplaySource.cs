@@ -38,7 +38,16 @@ public interface IChartReplaySource
 
     public event Action? CaptureStateChanged;
 
+    public IChartReplayScope CreateReplayScope(IReadOnlySet<string> topics);
+
     public ReplayCapture CaptureReplay(ReplayRequest request, Action<ReplayCapture>? onCaptured = null);
 
-    public bool TryPublishReplay(ReplayCapture capture, Action publish);
+    public bool TryPublishReplay(ReplayCapture? capture, IChartReplayScope scope, Action<bool> publish);
+}
+
+// IsCleared may only be read from inside the publish callback, where the source holds its
+// store lock and a concurrent clear cannot slip between filtering and publication.
+public interface IChartReplayScope : IDisposable
+{
+    public bool IsCleared(string topic, long storeGeneration, long destructiveRevision);
 }

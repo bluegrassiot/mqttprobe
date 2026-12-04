@@ -13,6 +13,7 @@ public interface ISparkplugNode
     public bool IsConnected { get; }
     public event Func<SparkplugBase<Metric>.SparkplugEventArgs, Task>? Connected;
     public event Func<SparkplugBase<Metric>.SparkplugEventArgs, Task>? Disconnected;
+    public event Func<string, IReadOnlyList<Metric>, Task>? DeviceMetricsWritten;
     public Task Start(SparkplugNodeOptions options);
     // CA1716: "Stop" matches a VB keyword. Plugin-facing public API — do not rename.
 #pragma warning disable CA1716
@@ -60,15 +61,16 @@ internal sealed class AliasAwareKnownMetricStorage : SparkplugBase<Metric>.Known
             or SparkplugMessageType.DeviceBirth;
 
         var aliasOnlyMetrics = new List<Metric>();
-        var deviceRebirthMetrics = new List<Metric>();
+        var deviceCommandMetrics = new List<Metric>();
         var otherMetrics = new List<Metric>();
 
         foreach (var metric in metrics)
         {
             if (!isBirth && string.IsNullOrWhiteSpace(metric.Name) && metric.Alias.HasValue)
                 aliasOnlyMetrics.Add(metric);
-            else if (sparkplugMessageType == SparkplugMessageType.DeviceCommand && IsDeviceRebirth(metric))
-                deviceRebirthMetrics.Add(metric);
+            else if (sparkplugMessageType == SparkplugMessageType.DeviceCommand
+                     && !string.IsNullOrWhiteSpace(metric.Name))
+                deviceCommandMetrics.Add(metric);
             else
                 otherMetrics.Add(metric);
         }
@@ -76,8 +78,9 @@ internal sealed class AliasAwareKnownMetricStorage : SparkplugBase<Metric>.Known
         var result = new List<Metric>(base.FilterMetrics(otherMetrics, sparkplugMessageType));
 
         // SparkplugNet filters DCMD metrics against the node's metrics, where a device
-        // control metric is never known, so it would be dropped before the handler runs.
-        result.AddRange(deviceRebirthMetrics);
+        // metric is never known, so it would be dropped before the handler runs. The
+        // handler checks them against the device instead.
+        result.AddRange(deviceCommandMetrics);
 
         // Accept alias-only data metrics that match a known alias + datatype.
         // Unknown aliases or datatype mismatches are silently dropped (no arbitrary aliases).
@@ -125,12 +128,24 @@ internal sealed class SparkplugNodeAdapter : ISparkplugNode
 
     private async Task OnDeviceCommandReceived(SparkplugNodeBase<Metric>.DeviceCommandEventArgs args)
     {
-        var hasRebirth = args.Metrics.Any(m =>
-            AliasAwareKnownMetricStorage.IsDeviceRebirth(m) && m.Value is bool b && b);
-        if (!hasRebirth || _revocationToken.IsCancellationRequested || !_node.IsConnected)
+        if (_revocationToken.IsCancellationRequested || !_node.IsConnected)
             return;
 
         var deviceId = args.DeviceIdentifier;
+        var written = args.Metrics
+            .Where(m => !string.IsNullOrWhiteSpace(m.Name) && !SparkplugControlMetrics.IsControlMetric(m.Name))
+            .ToList();
+        if (written.Count > 0 && DeviceMetricsWritten is { } onWritten)
+        {
+            await onWritten(deviceId, written).ConfigureAwait(false);
+            StoreWrittenValues(deviceId, written);
+        }
+
+        var hasRebirth = args.Metrics.Any(m =>
+            AliasAwareKnownMetricStorage.IsDeviceRebirth(m) && m.Value is bool b && b);
+        if (!hasRebirth)
+            return;
+
         IReadOnlyList<Metric>? metrics = null;
         if (_getDeviceBirthMetrics is not null && _deviceIds?.Contains(deviceId, StringComparer.Ordinal) == true)
             metrics = _getDeviceBirthMetrics(deviceId);
@@ -157,6 +172,23 @@ internal sealed class SparkplugNodeAdapter : ISparkplugNode
             _logger?.LogWarning(ex, "Device rebirth aborted for {GroupId}/{NodeId}/{DeviceId}: disconnected",
                 args.GroupIdentifier, args.EdgeNodeIdentifier, deviceId);
         }
+    }
+
+    // Without a birth callback a rebirth republishes the stored device metrics,
+    // so they have to carry the written values too.
+    private void StoreWrittenValues(string deviceId, List<Metric> written)
+    {
+        if (_getDeviceBirthMetrics is not null || !_node.KnownDevices.TryGetValue(deviceId, out var known))
+            return;
+
+        var metrics = known.Metrics
+            .Select(stored => written.LastOrDefault(metric =>
+                    string.Equals(metric.Name, stored.Name, StringComparison.Ordinal)
+                    && metric.DataType == stored.DataType) is { } match
+                ? new Metric(stored.Name, stored.DataType, match.Value)
+                : stored)
+            .ToList();
+        _node.KnownDevices[deviceId] = new AliasAwareKnownMetricStorage(metrics);
     }
 
     private async Task OnNodeCommandReceived(SparkplugNodeBase<Metric>.NodeCommandEventArgs args)
@@ -228,6 +260,8 @@ internal sealed class SparkplugNodeAdapter : ISparkplugNode
     }
 
     public bool IsConnected => _node.IsConnected;
+
+    public event Func<string, IReadOnlyList<Metric>, Task>? DeviceMetricsWritten;
 
     public event Func<SparkplugBase<Metric>.SparkplugEventArgs, Task>? Connected
     {

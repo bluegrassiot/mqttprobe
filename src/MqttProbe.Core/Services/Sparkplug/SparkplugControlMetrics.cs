@@ -9,6 +9,7 @@ public static class SparkplugControlMetrics
     public const string DeviceRebirth = "Device Control/Rebirth";
     public const string DeviceReboot = "Device Control/Reboot";
     public const string DeviceScanRate = "Device Control/Scan Rate";
+    public const string BirthDeathSequence = "bdSeq";
 
     // Case-insensitive on purpose: a near-miss spelling must not slip a reboot past its guard.
     private static readonly HashSet<string> _names = new(StringComparer.OrdinalIgnoreCase)
@@ -23,4 +24,8 @@ public static class SparkplugControlMetrics
     };
 
     public static bool IsControlMetric(string metricName) => _names.Contains(metricName.Trim());
+
+    public static bool IsWriteProtected(string metricName) =>
+        IsControlMetric(metricName)
+        || string.Equals(metricName.Trim(), BirthDeathSequence, StringComparison.OrdinalIgnoreCase);
 }

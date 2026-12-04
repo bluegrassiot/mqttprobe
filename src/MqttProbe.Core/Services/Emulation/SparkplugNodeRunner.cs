@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using MqttProbe.Core.Models.Emulation;
 using MqttProbe.Core.Models.Mqtt;
@@ -20,6 +21,7 @@ public class SparkplugNodeRunner(
     ISessionActivityGate? activityGate = null) : INodeRunner
 {
     private readonly Dictionary<Guid, WaveformState> _states = [];
+    private readonly ConcurrentDictionary<Guid, object> _writtenValues = new();
     private readonly string _sessionSuffix = "-" + Guid.NewGuid().ToString("N")[..6];
     private MetricAliasMap? _aliases;
     private ISparkplugNode? _node;
@@ -65,6 +67,7 @@ public class SparkplugNodeRunner(
                         config.Devices.First(d => string.Equals(d.DeviceId, deviceId, StringComparison.Ordinal)), 0, isBirth: true),
                     revocationToken)
                 : nodeFactory.Create(birthMetrics, SparkplugSpecificationVersion.Version30, revocationToken);
+            localNode.DeviceMetricsWritten += OnDeviceMetricsWritten;
             await localNode.Start(SparkplugNodeOptionsBuilder.Build(
                 connection, config, localCertResource, config.NodeId + _sessionSuffix, revocationToken)).ConfigureAwait(false);
 
@@ -160,6 +163,9 @@ public class SparkplugNodeRunner(
     {
         if (_node is null) return;
 
+        _node.DeviceMetricsWritten -= OnDeviceMetricsWritten;
+        _writtenValues.Clear();
+
         var isRevoked = activityGate?.IsActive == false;
 
         try
@@ -222,7 +228,9 @@ public class SparkplugNodeRunner(
                 _states[metric.Id] = state;
             }
 
-            var value = WaveformSampler.Next(metric, state, tSeconds);
+            var value = _writtenValues.TryGetValue(metric.Id, out var written)
+                ? written
+                : GeneratedValue(metric, WaveformSampler.Next(metric, state, tSeconds));
             var alias = _aliases?.DeviceAlias(device.DeviceId, metric.Name) ?? 0;
             metrics.Add(ToSparkplugMetric(metric, value, alias, isBirth));
         }
@@ -230,14 +238,55 @@ public class SparkplugNodeRunner(
         return metrics;
     }
 
-    private static Metric ToSparkplugMetric(EmulatorMetricConfig metric, double value, ulong alias = 0, bool isBirth = false)
+    private Task OnDeviceMetricsWritten(string deviceId, IReadOnlyList<Metric> metrics)
     {
-        var m = metric.ValueType switch
+        var device = config.Devices.FirstOrDefault(d => string.Equals(d.DeviceId, deviceId, StringComparison.Ordinal));
+        foreach (var written in metrics)
         {
-            MetricValueType.Boolean => new Metric(metric.Name, DataType.Boolean, value >= 0.5),
-            MetricValueType.Int64 => new Metric(metric.Name, DataType.Int64, (long)Math.Round(value)),
-            _ => new Metric(metric.Name, DataType.Double, value)
+            var metric = device?.Metrics.FirstOrDefault(m => string.Equals(m.Name, written.Name, StringComparison.Ordinal));
+            var value = metric is null ? null : WrittenValue(metric.ValueType, written);
+            if (metric is null || value is null)
+            {
+                logger.LogWarning(
+                    "Write ignored for {NodeId}/{DeviceId} metric {MetricName}: not advertised as {DataType}",
+                    config.NodeId, deviceId, written.Name, written.DataType);
+                continue;
+            }
+
+            _writtenValues[metric.Id] = value;
+            if (logger.IsEnabled(LogLevel.Information))
+                logger.LogInformation("Write applied to {NodeId}/{DeviceId} metric {MetricName}",
+                    config.NodeId, deviceId, metric.Name);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private static object? WrittenValue(MetricValueType valueType, Metric written) =>
+        (valueType, written.DataType, written.Value) switch
+        {
+            (MetricValueType.Boolean, DataType.Boolean, bool value) => value,
+            (MetricValueType.Int64, DataType.Int64, long value) => value,
+            (MetricValueType.Double, DataType.Double, double value) => value,
+            _ => null
         };
+
+    private static object GeneratedValue(EmulatorMetricConfig metric, double value) => metric.ValueType switch
+    {
+        MetricValueType.Boolean => value >= 0.5,
+        MetricValueType.Int64 => (long)Math.Round(value),
+        _ => value
+    };
+
+    private static Metric ToSparkplugMetric(EmulatorMetricConfig metric, object value, ulong alias, bool isBirth)
+    {
+        var dataType = metric.ValueType switch
+        {
+            MetricValueType.Boolean => DataType.Boolean,
+            MetricValueType.Int64 => DataType.Int64,
+            _ => DataType.Double
+        };
+        var m = new Metric(metric.Name, dataType, value);
 
         if (alias != 0)
         {

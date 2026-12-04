@@ -179,6 +179,17 @@ public class SparkplugCommandServiceWriteTests
         AssertNothingPublished();
     }
 
+    [TestCase("bdSeq")]
+    [TestCase("BDSEQ")]
+    public async Task WriteMetric_BirthDeathSequence_IsRefused(string metricName)
+    {
+        (await _service.WriteNodeMetricAsync("g", "n", metricName, "1"))
+            .Should().Be(SparkplugCommandResult.NotAllowed);
+        (await _service.WriteDeviceMetricAsync("g", "n", "d1", metricName, "1"))
+            .Should().Be(SparkplugCommandResult.NotAllowed);
+        AssertNothingPublished();
+    }
+
     [Test]
     public async Task WriteMetric_UnknownTarget_ReturnsTargetNotFound()
     {

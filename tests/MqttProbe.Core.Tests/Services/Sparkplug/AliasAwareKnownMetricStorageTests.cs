@@ -269,15 +269,24 @@ public class AliasAwareKnownMetricStorageTests
     }
 
     [Test]
-    public void FilterMetrics_DeviceCommand_DeviceRebirth_SurvivesWithoutBeingANodeMetric()
+    public void FilterMetrics_DeviceCommand_NamedMetrics_SurviveWithoutBeingNodeMetrics()
     {
         var storage = new AliasAwareKnownMetricStorage(new[] { new Metric("Temperature", DataType.Double, 1.0) });
         var rebirth = new Metric("Device Control/Rebirth", DataType.Boolean, true);
-        var unknown = new Metric("Unknown", DataType.Boolean, true);
+        var deviceMetric = new Metric("Speed", DataType.Double, 12.5);
 
-        var result = storage.FilterMetrics(new[] { rebirth, unknown }, SparkplugMessageType.DeviceCommand).ToList();
+        var result = storage.FilterMetrics(new[] { rebirth, deviceMetric }, SparkplugMessageType.DeviceCommand).ToList();
 
-        result.Should().ContainSingle().Which.Should().BeSameAs(rebirth);
+        result.Should().Equal(rebirth, deviceMetric);
+    }
+
+    [Test]
+    public void FilterMetrics_NodeCommand_UnknownNamedMetric_IsStillFiltered()
+    {
+        var storage = new AliasAwareKnownMetricStorage(new[] { new Metric("Temperature", DataType.Double, 1.0) });
+        var deviceMetric = new Metric("Speed", DataType.Double, 12.5);
+
+        storage.FilterMetrics(new[] { deviceMetric }, SparkplugMessageType.NodeCommand).Should().BeEmpty();
     }
 
     [TestCase(SparkplugMessageType.NodeCommand)]
@@ -291,11 +300,21 @@ public class AliasAwareKnownMetricStorageTests
     }
 
     [Test]
-    public void FilterMetrics_DeviceCommand_DeviceRebirthWithWrongType_IsDropped()
+    public void FilterMetrics_DeviceCommand_AliasOnlyMetricWithUnknownAlias_IsDropped()
     {
         var storage = new AliasAwareKnownMetricStorage(new[] { new Metric("Temperature", DataType.Double, 1.0) });
-        var notBoolean = new Metric("Device Control/Rebirth", DataType.Int32, 1);
+        var aliasOnly = new Metric(DataType.Double, 12.5) { Alias = 7 };
+        aliasOnly.Name = null!;
 
-        storage.FilterMetrics(new[] { notBoolean }, SparkplugMessageType.DeviceCommand).Should().BeEmpty();
+        storage.FilterMetrics(new[] { aliasOnly }, SparkplugMessageType.DeviceCommand).Should().BeEmpty();
+    }
+
+    [Test]
+    public void IsDeviceRebirth_RequiresABooleanMetric()
+    {
+        AliasAwareKnownMetricStorage.IsDeviceRebirth(new Metric("Device Control/Rebirth", DataType.Boolean, true))
+            .Should().BeTrue();
+        AliasAwareKnownMetricStorage.IsDeviceRebirth(new Metric("Device Control/Rebirth", DataType.Int32, 1))
+            .Should().BeFalse();
     }
 }

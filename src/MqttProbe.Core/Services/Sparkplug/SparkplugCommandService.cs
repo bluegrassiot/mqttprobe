@@ -120,7 +120,7 @@ public sealed class SparkplugCommandService(
         CancellationToken cancellationToken)
     {
         // Control metrics keep their own permissions and confirmations; the generic write must not bypass them.
-        if (!sparkplugSettings.Sparkplug.AllowMetricWrites || SparkplugControlMetrics.IsControlMetric(metricName))
+        if (!sparkplugSettings.Sparkplug.AllowMetricWrites || SparkplugControlMetrics.IsWriteProtected(metricName))
             return SparkplugCommandResult.NotAllowed;
 
         if (!topologyService.Groups.TryGetValue(groupId, out var group)

@@ -31,6 +31,7 @@ public sealed class SpbDevice
     public IReadOnlyList<SpbMetricSnapshot> Metrics { get; internal set; } = [];
     internal Lock SyncRoot { get; } = new();
     internal Dictionary<ulong, string> AliasMap { get; } = [];
+    internal long BirthNodeEpisodeId { get; set; }
 }
 
 public sealed class SpbNode
@@ -57,6 +58,7 @@ public sealed class SpbNode
     public ConcurrentDictionary<string, SpbDevice> Devices { get; } = new(StringComparer.Ordinal);
     internal Lock SyncRoot { get; } = new();
     internal Dictionary<ulong, string> AliasMap { get; } = [];
+    internal long BirthEpisodeId { get; set; }
 }
 
 public sealed record SpbSequenceObservationContext(

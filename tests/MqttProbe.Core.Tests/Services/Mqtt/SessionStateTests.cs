@@ -68,6 +68,24 @@ public class SessionStateTests
     }
 
     [Test]
+    public void SelectedConnection_WithIdenticalSettingsButDifferentId_IsAnAcceptedTransition()
+    {
+        var first = new Connection { Name = "MyBroker", Host = "broker.local", ClientId = "client" };
+        var second = new Connection { Name = "MyBroker", Host = "broker.local", ClientId = "client" };
+        second.Id.Should().NotBe(first.Id);
+        _sessionState.SelectedConnection = first;
+        var (_, initialRevision) = _sessionState.CaptureSelectedConnection();
+        Connection? notified = null;
+        _sessionState.SelectedConnectionChanged += changed => notified = changed;
+
+        _sessionState.SelectedConnection = second;
+
+        notified.Should().BeSameAs(second);
+        _sessionState.SelectedConnection.Id.Should().Be(second.Id);
+        _sessionState.CaptureSelectedConnection().Revision.Should().Be(initialRevision + 1);
+    }
+
+    [Test]
     public void CaptureSelectedConnection_AdvancesRevisionOnlyForAcceptedTransitions()
     {
         var first = new Connection { Name = "First" };

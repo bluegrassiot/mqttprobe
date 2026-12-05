@@ -4,16 +4,16 @@ using Microsoft.Extensions.Logging;
 using MQTTnet;
 using MqttProbe.Core.Models.Mqtt;
 using MqttProbe.Core.Models.Sparkplug;
+using MqttProbe.Core.Services.Chart;
 using MqttProbe.Core.Services.Configuration;
 using MqttProbe.Core.Services.Metrics;
 using MqttProbe.Core.Services.Plugins.Pipeline;
-using MqttProbe.Core.Services.Plugins.Protobuf;
 using MqttProbe.Core.Services.Sparkplug;
 using MqttProbe.PluginContracts;
 
 namespace MqttProbe.Core.Services.Mqtt;
 
-public partial class MessageStoreManager : IMessageStoreManager
+public partial class MessageStoreManager : IMessageStoreManager, IChartReplaySource
 {
     private readonly IMqttManagedClient _client;
     private readonly ILogger<MessageStoreManager> _logger;
@@ -27,6 +27,7 @@ public partial class MessageStoreManager : IMessageStoreManager
     private readonly SparkplugAliasEnricher _aliasEnricher;
     private readonly ITopicExcludeService? _topicExcludeService;
     private readonly SparkplugMetricMetadataStore? _metricMetadataStore;
+    private readonly ISessionState? _sessionState;
     private readonly Lock _lifecycleSync = new();
     private CancellationTokenSource? _sequenceMonitorCts;
     private Task _sequenceMonitorTask = Task.CompletedTask;
@@ -40,7 +41,8 @@ public partial class MessageStoreManager : IMessageStoreManager
         ISparkplugCommandService? commandService = null,
         ITopicExcludeService? topicExcludeService = null,
         ISubscriptionManager? subscriptionManager = null,
-        SparkplugMetricMetadataStore? metricMetadataStore = null)
+        SparkplugMetricMetadataStore? metricMetadataStore = null,
+        ISessionState? sessionState = null)
     {
         _client = client;
         _logger = logger;
@@ -51,6 +53,7 @@ public partial class MessageStoreManager : IMessageStoreManager
         _commandService = commandService;
         _topicExcludeService = topicExcludeService;
         _metricMetadataStore = metricMetadataStore;
+        _sessionState = sessionState;
         _store = new TopicTreeStore(performanceSettings, logger);
         _rateLimiter = new InboundRateLimiter(performanceSettings, metrics, logger);
         _aliasEnricher = new SparkplugAliasEnricher(sparkplugSettings, topologyService);
@@ -155,6 +158,7 @@ public partial class MessageStoreManager : IMessageStoreManager
             IsListening = true;
         }
 
+        RaiseCaptureStateChanged();
         return Task.CompletedTask;
     }
 
@@ -173,6 +177,7 @@ public partial class MessageStoreManager : IMessageStoreManager
             IsListening = false;
         }
 
+        RaiseCaptureStateChanged();
         if (monitorCts is not null)
         {
             await monitorCts.CancelAsync().ConfigureAwait(false);
@@ -267,10 +272,19 @@ public partial class MessageStoreManager : IMessageStoreManager
             : new TopicBranchClearResult(false, 0));
     }
 
-    internal void AddMessage(string fullTopic, MqttMessage message) => _store.Add(fullTopic, message);
+    internal StoreWriteResult AddMessage(string fullTopic, MqttMessage message) => _store.Add(fullTopic, message);
 
-    private Task MessageHandler(MqttApplicationMessageReceivedEventArgs arg)
+    private Guid? CurrentOwnerConnectionId()
     {
+        var selected = _sessionState?.SelectedConnection;
+        return selected is { Host.Length: > 0 } ? selected.Id : null;
+    }
+
+    private async Task MessageHandler(MqttApplicationMessageReceivedEventArgs arg)
+    {
+        var occurredAt = DateTime.UtcNow;
+        var ownerConnectionId = CurrentOwnerConnectionId();
+        var ownership = _store.CaptureOwnership();
         var connectionEpoch = _client.InboundConnectionEpoch ?? _client.ConnectionEpoch;
         var subscriptionSnapshot = _client.InboundSubscriptionSnapshot;
         var topic = arg.ApplicationMessage.Topic;
@@ -282,7 +296,9 @@ public partial class MessageStoreManager : IMessageStoreManager
             {
                 _metrics.RecordMessageExcluded();
                 _topologyService?.MarkSequenceObservationIncomplete(topic);
-                return Task.CompletedTask;
+                await NotifyMessageResolvedAsync(arg, occurredAt, null, ownership, ownerConnectionId)
+                    .ConfigureAwait(false);
+                return;
             }
         }
 
@@ -290,17 +306,22 @@ public partial class MessageStoreManager : IMessageStoreManager
         {
             exclusionGate?.Dispose();
             _topologyService?.MarkSequenceObservationIncomplete(topic);
-            return Task.CompletedTask;
+            await NotifyMessageResolvedAsync(arg, occurredAt, null, ownership, ownerConnectionId)
+                .ConfigureAwait(false);
+            return;
         }
 
-        return ProcessMessageAsync(arg, topic, exclusionGate, connectionEpoch, subscriptionSnapshot);
+        await ProcessMessageAsync(arg, topic, exclusionGate, connectionEpoch, subscriptionSnapshot, occurredAt,
+            ownerConnectionId).ConfigureAwait(false);
     }
 
     private async Task ProcessMessageAsync(MqttApplicationMessageReceivedEventArgs arg, string topic,
-        IDisposable? exclusionGate, long? connectionEpoch, MqttSubscriptionSnapshot? subscriptionSnapshot)
+        IDisposable? exclusionGate, long? connectionEpoch, MqttSubscriptionSnapshot? subscriptionSnapshot,
+        DateTime occurredAt, Guid? ownerConnectionId)
     {
         MqttMessage? message = null;
         string? formatId = null;
+        var write = new StoreWriteResult(null, 0, 0);
         try
         {
             var payloadSize = arg.ApplicationMessage.GetPayloadSegment().Count;
@@ -322,11 +343,13 @@ public partial class MessageStoreManager : IMessageStoreManager
                 var sparkplugMetricNames = SparkplugAliasResolver.ResolveMetricNames(
                     topic, result.Envelope, _topologyService?.Groups);
                 var aliasNames = _aliasEnricher.Resolve(topic, result);
+                var provenance = _aliasEnricher.ResolveProvenance(topic, result, connectionEpoch);
 
                 message = InboundMessageMapper.Map(arg.ApplicationMessage, payloadText, topic, aliasNames, formatId,
-                    sparkplugMetricNames);
+                    sparkplugMetricNames, provenance);
+                message.OwnerConnectionId = ownerConnectionId;
 
-                AddMessage(topic, message);
+                write = AddMessage(topic, message);
             }
             catch (Exception ex)
             {
@@ -348,6 +371,10 @@ public partial class MessageStoreManager : IMessageStoreManager
         {
             await NotifyMessageReceivedAsync(message);
         }
+
+        await NotifyMessageResolvedAsync(arg, message?.DateTimeReceived ?? occurredAt, write.Sequence,
+            new StoreOwnership(write.Generation, write.DestructiveRevision),
+            message?.OwnerConnectionId ?? ownerConnectionId).ConfigureAwait(false);
     }
 
     private async Task ApplyTopologyEventsAsync(
@@ -438,31 +465,6 @@ public partial class MessageStoreManager : IMessageStoreManager
         }
 
         return HasCompleteSequenceSubscriptions(groupId, nodeId, subscriptionSnapshot);
-    }
-
-    private static bool HasCompleteSequenceSubscriptions(
-        string groupId, string nodeId, MqttSubscriptionSnapshot subscriptionSnapshot)
-    {
-        var subscriptions = subscriptionSnapshot.ConfirmedFilters;
-        if (subscriptions.Count == 0)
-            return false;
-
-        var nodeVerbs = new[] { "NBIRTH", "NDATA" };
-        var deviceVerbs = new[] { "DBIRTH", "DDATA", "DDEATH" };
-        return nodeVerbs.All(verb => subscriptions.Any(subscription =>
-                   MqttTopicMatcher.Matches($"spBv1.0/{groupId}/{verb}/{nodeId}", subscription)))
-               && deviceVerbs.All(verb => subscriptions.Any(subscription =>
-                   CoversArbitraryDevice(subscription, groupId, verb, nodeId)));
-    }
-
-    private static bool CoversArbitraryDevice(string filter, string groupId, string verb, string nodeId)
-    {
-        var segments = filter.Split('/');
-        var deviceWildcard = segments.Length > 4 && segments[4] == "+";
-        var broadTerminalWildcard = segments[^1] == "#"
-                                    && Array.IndexOf(segments, "#") <= 4;
-        return (deviceWildcard || broadTerminalWildcard)
-               && MqttTopicMatcher.Matches($"spBv1.0/{groupId}/{verb}/{nodeId}/__sequence_probe__", filter);
     }
 
     private void LogPipelineDiagnostics(string topic, IReadOnlyList<string> diagnostics)

@@ -13,7 +13,7 @@ internal sealed partial class TopicTreeStore(IPerformanceSettings performanceSet
     private const int MaxAliasCharacters = 4 * 1024 * 1024;
 
     private readonly Lock _storeSync = new();
-    private readonly Queue<RetentionEntry> _retentionOrder = new();
+    private readonly LinkedList<RetentionEntry> _retentionOrder = new();
     private readonly HashSet<string> _aliasSpellings = new(StringComparer.Ordinal);
 
     private int _totalNodeCount;
@@ -49,11 +49,11 @@ internal sealed partial class TopicTreeStore(IPerformanceSettings performanceSet
         get { lock (_storeSync) { return _aliasCharacterCount; } }
     }
 
-    public void Add(string fullTopic, MqttMessage message)
+    public StoreWriteResult Add(string fullTopic, MqttMessage message)
     {
         lock (_storeSync)
         {
-            if (fullTopic.Length == 0) return;
+            if (fullTopic.Length == 0) return Dropped();
 
             var rawTopic = message.Topic;
             var hasOwnTopic = rawTopic is not null;
@@ -62,12 +62,12 @@ internal sealed partial class TopicTreeStore(IPerformanceSettings performanceSet
             // The tree keeps the published spelling, so a message whose own topic differs would
             // land in a node its raw name does not describe.
             if (hasOwnTopic && !string.Equals(rawTopic, fullTopic, StringComparison.Ordinal))
-                return;
+                return Dropped();
 
             if (IsUnseenAlias(rawTopic, fullTopic) && AliasBudgetExhausted(rawTopic.Length))
             {
                 LogAliasLimit();
-                return;
+                return Dropped();
             }
 
             var firstSlash = fullTopic.IndexOf('/', StringComparison.Ordinal);
@@ -78,7 +78,7 @@ internal sealed partial class TopicTreeStore(IPerformanceSettings performanceSet
                 if (_totalNodeCount >= MaxTopicNodes)
                 {
                     LogNodeLimit();
-                    return;
+                    return Dropped();
                 }
 
                 var candidate = new MessageStore { Topic = rootKey, FullTopic = rootKey };
@@ -92,10 +92,9 @@ internal sealed partial class TopicTreeStore(IPerformanceSettings performanceSet
                 }
             }
 
-            if (firstSlash >= 0)
-                AddData(fullTopic, firstSlash + 1, messageStore, message, rawTopic);
-            else
-                StoreMessage(messageStore, message, rawTopic);
+            return firstSlash >= 0
+                ? AddData(fullTopic, firstSlash + 1, messageStore, message, rawTopic)
+                : StoreMessage(messageStore, message, rawTopic);
         }
     }
 
@@ -110,6 +109,9 @@ internal sealed partial class TopicTreeStore(IPerformanceSettings performanceSet
             _rootTopicCount = 0;
             _totalMessageCount = 0;
             _retentionOrder.Clear();
+            _storeGeneration++;
+            _destructiveRevision++;
+            MarkAllReplayScopes(CurrentOwnership());
             _nodeLimitLogged = false;
             _aliasSpellings.Clear();
             _aliasCharacterCount = 0;
@@ -122,36 +124,6 @@ internal sealed partial class TopicTreeStore(IPerformanceSettings performanceSet
     public void ApplyRetentionLimit()
     {
         lock (_storeSync) { TrimToLimit(); }
-    }
-
-    public void RemoveMatchingTopic(string filter) =>
-        RemoveMatchingTopics(topic => TopicExcludeService.Matches(topic, filter));
-
-    public void RemoveMatchingTopics(Func<string, bool> predicate)
-    {
-        lock (_storeSync)
-        {
-            var removed = false;
-            foreach (var (key, store) in _messageStores.ToArray())
-            {
-                if (!PurgeNode(store, predicate, out var nodeRemoved))
-                    continue;
-
-                removed = true;
-                if (nodeRemoved && _messageStores.TryRemove(key, out _))
-                    _rootTopicCount--;
-            }
-
-            if (!removed)
-                return;
-
-            RecalculateCounters();
-            RebuildRetentionOrder();
-            if (HasSelection())
-                _selectionContentVersion++;
-            Interlocked.Increment(ref _globalVersion);
-            InvalidateTopicTree();
-        }
     }
 
     private MessageStore? FindNode(string fullTopic)
@@ -171,7 +143,8 @@ internal sealed partial class TopicTreeStore(IPerformanceSettings performanceSet
         return current;
     }
 
-    private void AddData(string fullTopic, int startIndex, MessageStore parent, MqttMessage message, string rawTopic)
+    private StoreWriteResult AddData(
+        string fullTopic, int startIndex, MessageStore parent, MqttMessage message, string rawTopic)
     {
         var nextSlash = fullTopic.IndexOf('/', startIndex);
         var hasChildren = nextSlash >= 0;
@@ -185,7 +158,7 @@ internal sealed partial class TopicTreeStore(IPerformanceSettings performanceSet
             if (_totalNodeCount >= MaxTopicNodes)
             {
                 LogNodeLimit();
-                return;
+                return Dropped();
             }
 
             var fullPath = fullTopic[..segEnd];
@@ -203,14 +176,15 @@ internal sealed partial class TopicTreeStore(IPerformanceSettings performanceSet
             }
         }
 
-        if (hasChildren)
-            AddData(fullTopic, nextSlash + 1, child, message, rawTopic);
-        else
-            StoreMessage(child, message, rawTopic);
+        return hasChildren
+            ? AddData(fullTopic, nextSlash + 1, child, message, rawTopic)
+            : StoreMessage(child, message, rawTopic);
     }
 
-    private void StoreMessage(MessageStore store, MqttMessage message, string rawTopic)
+    private StoreWriteResult StoreMessage(MessageStore store, MqttMessage message, string rawTopic)
     {
+        var sequence = _commitSequence + 1;
+        message.RetainedSequence = sequence;
         RecordTiming(message, rawTopic);
         (store.ObservedRawTopics ??= new HashSet<string>(StringComparer.Ordinal)).Add(rawTopic);
         if (!string.Equals(rawTopic, store.FullTopic, StringComparison.Ordinal)
@@ -218,7 +192,7 @@ internal sealed partial class TopicTreeStore(IPerformanceSettings performanceSet
             _aliasCharacterCount += rawTopic.Length;
         store.Messages ??= new ConcurrentQueue<MqttMessage>();
         store.Messages.Enqueue(message);
-        _retentionOrder.Enqueue(new RetentionEntry(store, message));
+        _retentionOrder.AddLast(new RetentionEntry(store, message));
         _totalMessageCount++;
         IncrementMessageCounts(store);
         AppendToScopedSelection(store);
@@ -226,23 +200,36 @@ internal sealed partial class TopicTreeStore(IPerformanceSettings performanceSet
         InvalidateTopicTree();
         if (SelectionCovers(store, message))
             _selectionContentVersion++;
-        TrimToLimit();
+        if (TrimToLimit(message))
+        {
+            message.RetainedSequence = 0;
+            return new StoreWriteResult(null, _storeGeneration, _destructiveRevision);
+        }
+
+        _commitSequence = sequence;
+        return new StoreWriteResult(sequence, _storeGeneration, _destructiveRevision);
     }
 
-    private void TrimToLimit()
+    private bool TrimToLimit(MqttMessage? newest = null)
     {
+        var removedNewest = false;
         var limit = MaxStoredMessages;
-        while (_totalMessageCount > limit && _retentionOrder.Count > 0)
+        while (_totalMessageCount > limit && _retentionOrder.First is { } first)
         {
-            var oldest = _retentionOrder.Dequeue();
+            var oldest = first.Value;
+            _retentionOrder.RemoveFirst();
             oldest.Store.Messages?.TryDequeue(out _);
             _totalMessageCount--;
             DecrementMessageCounts(oldest.Store);
             Interlocked.Increment(ref _globalVersion);
             InvalidateTopicTree();
+            if (ReferenceEquals(oldest.Message, newest))
+                removedNewest = true;
             if (SelectionCovers(oldest.Store, oldest.Message))
                 _selectionContentVersion++;
         }
+
+        return removedNewest;
     }
 
     private bool PurgeNode(MessageStore node, Func<string, bool> predicate, out bool nodeRemoved)
@@ -271,9 +258,14 @@ internal sealed partial class TopicTreeStore(IPerformanceSettings performanceSet
             while (node.Messages.TryDequeue(out var message))
             {
                 if (predicate(message.Topic ?? node.FullTopic ?? string.Empty))
+                {
+                    message.IntentionallyCleared = true;
                     changed = true;
+                }
                 else
+                {
                     remaining.Enqueue(message);
+                }
             }
 
             node.Messages = remaining.IsEmpty ? null : remaining;

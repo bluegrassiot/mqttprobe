@@ -169,9 +169,16 @@ public class JsonFieldExtractor : IJsonFieldExtractor
             if (!IsIntegerValueFieldName(prop.Name) || !TryReadRawInteger(prop.Value, out var rawValue))
                 continue;
 
-            var datatype = ResolveMetricDatatype(item, sparkplugTypes) ?? 0;
-            result[BuildChildPath(itemPrefix, prop.Name)] =
-                new ExtractedField((double)SparkplugMetricValueConverter.DecodeInteger(datatype, rawValue));
+            var path = BuildChildPath(itemPrefix, prop.Name);
+            var datatype = ResolveMetricDatatype(item, sparkplugTypes);
+            if (datatype is null && sparkplugTypes is IStrictSparkplugMetricTypeResolver)
+            {
+                result.Remove(path);
+                continue;
+            }
+
+            result[path] = new ExtractedField(
+                (double)SparkplugMetricValueConverter.DecodeInteger(datatype ?? 0, rawValue));
         }
     }
 
@@ -357,8 +364,11 @@ public class JsonFieldExtractor : IJsonFieldExtractor
                 && IsIntegerValueFieldName(prop.Name)
                 && TryReadRawInteger(propValue, out var rawValue))
             {
-                var datatype = ResolveMetricDatatype(item, sparkplugTypes) ?? 0;
-                value = (double)SparkplugMetricValueConverter.DecodeInteger(datatype, rawValue);
+                var datatype = ResolveMetricDatatype(item, sparkplugTypes);
+                if (datatype is null && sparkplugTypes is IStrictSparkplugMetricTypeResolver)
+                    continue;
+
+                value = (double)SparkplugMetricValueConverter.DecodeInteger(datatype ?? 0, rawValue);
                 return true;
             }
 

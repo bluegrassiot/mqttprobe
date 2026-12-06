@@ -13,6 +13,10 @@ public class Auth
 
 public class PerformanceSettings
 {
+    public const int DefaultMaxInboundPayloadBytes = 1_048_576;
+
+    private int _maxInboundPayloadBytes = DefaultMaxInboundPayloadBytes;
+
     public int MaxStoredMessages { get; set; } = 10_000;
 
     public int MaxMessagesPerSecond { get; set; } = 50_000;
@@ -20,6 +24,12 @@ public class PerformanceSettings
     public int MaxDisplayMessages { get; set; } = 500;
 
     public int MaxTopicNodes { get; set; } = 10_000;
+
+    public int MaxInboundPayloadBytes
+    {
+        get => _maxInboundPayloadBytes;
+        set => _maxInboundPayloadBytes = value > 0 ? value : DefaultMaxInboundPayloadBytes;
+    }
 }
 
 public class SparkplugSettings

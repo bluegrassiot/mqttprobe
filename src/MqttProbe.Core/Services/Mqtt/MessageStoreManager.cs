@@ -274,11 +274,8 @@ public partial class MessageStoreManager : IMessageStoreManager, IChartReplaySou
 
     internal StoreWriteResult AddMessage(string fullTopic, MqttMessage message) => _store.Add(fullTopic, message);
 
-    private Guid? CurrentOwnerConnectionId()
-    {
-        var selected = _sessionState?.SelectedConnection;
-        return selected is { Host.Length: > 0 } ? selected.Id : null;
-    }
+    private Guid? CurrentOwnerConnectionId() =>
+        _sessionState?.SelectedConnection is { Host.Length: > 0 } selected ? selected.Id : null;
 
     private async Task MessageHandler(MqttApplicationMessageReceivedEventArgs arg)
     {
@@ -300,6 +297,14 @@ public partial class MessageStoreManager : IMessageStoreManager, IChartReplaySou
                     .ConfigureAwait(false);
                 return;
             }
+        }
+
+        if (InboundPayloadLimit.IsExceeded(arg.ApplicationMessage.Payload.Length, _performanceSettings))
+        {
+            exclusionGate?.Dispose();
+            _metrics.RecordMessageOversizedDropped();
+            _topologyService?.MarkSequenceObservationIncomplete(topic);
+            return;
         }
 
         if (!_rateLimiter.TryAcquire())

@@ -32,7 +32,8 @@ public sealed record UxMetricsSnapshot(
     long EmulatorPublishCycles,
     int EmulatorNodesInError,
     long MessagesExcluded = 0,
-    IReadOnlyList<ChartRendererCallMetricsSnapshot>? ChartRendererCalls = null);
+    IReadOnlyList<ChartRendererCallMetricsSnapshot>? ChartRendererCalls = null,
+    long MessagesOversizedDropped = 0);
 
 public sealed record ChartRendererCallMetricsSnapshot(
     string Renderer,
@@ -53,6 +54,7 @@ public interface IUxMetricsService
     public void RecordMessageProcessed(string format);
     public void RecordMessageDropped();
     public void RecordMessageExcluded();
+    public void RecordMessageOversizedDropped();
     public void RecordProcessingTime(double microseconds);
     public void RecordPayloadSize(long bytes);
     public UxMetricsSnapshot GetSnapshot();
@@ -92,6 +94,7 @@ public sealed class UxMetricsService : IUxMetricsService
     private long _messagesProcessed;
     private long _messagesDropped;
     private long _messagesExcluded;
+    private long _messagesOversizedDropped;
     private readonly ConcurrentDictionary<string, long> _messagesProcessedByFormat = new(StringComparer.OrdinalIgnoreCase);
 
     // Guards the running aggregates and the rate ring below.
@@ -204,6 +207,8 @@ public sealed class UxMetricsService : IUxMetricsService
 
     public void RecordMessageExcluded() => Interlocked.Increment(ref _messagesExcluded);
 
+    public void RecordMessageOversizedDropped() => Interlocked.Increment(ref _messagesOversizedDropped);
+
     public void RecordProcessingTime(double microseconds)
     {
         lock (_statsSync)
@@ -298,7 +303,8 @@ public sealed class UxMetricsService : IUxMetricsService
             EmulatorPublishCycles: Volatile.Read(ref _emulatorPublishCycles),
             EmulatorNodesInError: _emulatorNodesInError,
             MessagesExcluded: Interlocked.Read(ref _messagesExcluded),
-            ChartRendererCalls: BuildChartRendererCalls());
+            ChartRendererCalls: BuildChartRendererCalls(),
+            MessagesOversizedDropped: Interlocked.Read(ref _messagesOversizedDropped));
         return snapshot;
     }
 

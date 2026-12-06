@@ -29,6 +29,19 @@
 </div>
 
 <div class="settings-field">
+    <MudNumericField T="int" Label="Max inbound payload (bytes)"
+                     Value="@PerfSettings.Performance.MaxInboundPayloadBytes"
+                     ValueChanged="@OnMaxInboundPayloadBytesChanged"
+                     Min="1" Step="1"
+                     Variant="Variant.Outlined"
+                     Margin="Margin.Dense"
+                     Class="settings-field-medium" />
+    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="settings-caption">
+        Messages above this limit are dropped before decoding. Default: 1,048,576 bytes (1 MiB).
+    </MudText>
+</div>
+
+<div class="settings-field">
     <MudNumericField T="int" Label="Max displayed messages"
                      Value="@PerfSettings.Performance.MaxDisplayMessages"
                      ValueChanged="@OnMaxDisplayMessagesChanged"
@@ -63,6 +76,11 @@
     private async Task OnMaxMessagesPerSecondChanged(int value)
     {
         await PerfSettings.SetMaxMessagesPerSecondAsync(value);
+    }
+
+    private async Task OnMaxInboundPayloadBytesChanged(int value)
+    {
+        await PerfSettings.SetMaxInboundPayloadBytesAsync(value);
     }
 
     private async Task OnMaxDisplayMessagesChanged(int value)

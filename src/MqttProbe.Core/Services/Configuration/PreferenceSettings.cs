@@ -72,6 +72,9 @@ internal sealed class PreferenceSettings(ISettingsDocument document)
             ? Task.CompletedTask
             : SetPerformanceAsync(p => p.MaxTopicNodes = value);
 
+    public Task SetMaxInboundPayloadBytesAsync(int value) =>
+        SetPerformanceAsync(p => p.MaxInboundPayloadBytes = value);
+
     public bool VerifyCredentials(string username, string password)
     {
         var auth = Auth;

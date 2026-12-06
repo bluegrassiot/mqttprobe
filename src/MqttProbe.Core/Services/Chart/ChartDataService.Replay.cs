@@ -86,6 +86,15 @@ public partial class ChartDataService
         _usingReplaySource = true;
     }
 
+    private Task HandleResolvedMessage(ChartMessageOccurrence occurrence)
+    {
+        if (_replaySource is { } source && occurrence.StoreGeneration < source.StoreGeneration)
+            return Task.CompletedTask;
+
+        return ProcessMessageAsync(occurrence.Args, occurrence.Timestamp, occurrence.RetainedSequence,
+            occurrence.StoreGeneration, occurrence.DestructiveRevision, occurrence.OwnerConnectionId);
+    }
+
     private void DetachSource()
     {
         if (!_usingReplaySource)

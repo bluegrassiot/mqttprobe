@@ -212,6 +212,21 @@ public class SettingsLoaderTests
         _document.Config.Performance.MaxTopicNodes.Should().Be(10_000);
     }
 
+    [TestCase(0, TestName = "LoadAsync_WhenMaxInboundPayloadBytesIsZero_FallsBackToDefault")]
+    [TestCase(-1, TestName = "LoadAsync_WhenMaxInboundPayloadBytesIsNegative_FallsBackToDefault")]
+    public async Task LoadAsync_WhenMaxInboundPayloadBytesIsNotPositive_FallsBackToDefault(int value)
+    {
+        await File.WriteAllTextAsync(_configPath,
+            $$"""
+            {"connections":[],"performance":{"maxInboundPayloadBytes":{{value}}}
+            }
+            """);
+
+        await _loader.LoadAsync();
+
+        _document.Config.Performance.MaxInboundPayloadBytes.Should().Be(1_048_576);
+    }
+
     // The loop body in LoadSecretsAsync (connection.Password = stored) is what restores saved
     // broker passwords at startup on every host; every other test here wires a no-op
     // ConnectionSecrets, so this is the only coverage of that assignment actually running.

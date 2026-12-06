@@ -404,6 +404,39 @@ public class MetricsStatsChipTests : BunitTestContext
     }
 
     [Test]
+    public void ChipActivator_Warns_WhenOnlyOversizedDropsOccurred()
+    {
+        var snapshot = CreateSnapshot(appHealthAvailable: false);
+        _mockMetrics.GetSnapshot().Returns(snapshot with { MessagesOversizedDropped = 3 });
+
+        var cut = Render<MetricsStatsChip>();
+
+        cut.Find("button.mud-chip").ClassList.Should().Contain("metrics-chip--dropping");
+    }
+
+    [Test]
+    public void ChipActivator_Warns_WhenRateLimitDropsOccurred()
+    {
+        var snapshot = CreateSnapshot(appHealthAvailable: false);
+        _mockMetrics.GetSnapshot().Returns(snapshot with { MessagesDropped = 4 });
+
+        var cut = Render<MetricsStatsChip>();
+
+        cut.Find("button.mud-chip").ClassList.Should().Contain("metrics-chip--dropping");
+    }
+
+    [Test]
+    public void ChipActivator_DoesNotWarn_WhenOnlyExcludedMessagesOccurred()
+    {
+        var snapshot = CreateSnapshot(appHealthAvailable: false);
+        _mockMetrics.GetSnapshot().Returns(snapshot with { MessagesExcluded = 9 });
+
+        var cut = Render<MetricsStatsChip>();
+
+        cut.Find("button.mud-chip").ClassList.Should().NotContain("metrics-chip--dropping");
+    }
+
+    [Test]
     public void ExpansionPanels_CollapseOnMenuReopen_WhenPreviouslyExpanded()
     {
         _mockMetrics.GetSnapshot().Returns(CreateSnapshot(appHealthAvailable: true));

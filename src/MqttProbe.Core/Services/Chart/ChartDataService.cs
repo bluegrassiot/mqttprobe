@@ -34,7 +34,8 @@ public partial class ChartDataService(
     ISparkplugTopologyService? topologyService = null,
     ILogger<ChartDataService>? logger = null,
     ITopicExcludeService? topicExcludeService = null,
-    IChartReplaySource? replaySource = null)
+    IChartReplaySource? replaySource = null,
+    IPerformanceSettings? performanceSettings = null)
     : IChartDataService
 {
     private readonly ConcurrentDictionary<Guid, SeriesState> _seriesStates = new();
@@ -173,19 +174,13 @@ public partial class ChartDataService(
         ProcessMessageAsync(e, DateTime.UtcNow, retainedSequence: null, storeGeneration: 0,
             destructiveRevision: 0, ownerConnectionId: null);
 
-    private Task HandleResolvedMessage(ChartMessageOccurrence occurrence)
-    {
-        if (_replaySource is { } source && occurrence.StoreGeneration < source.StoreGeneration)
-            return Task.CompletedTask;
-
-        return ProcessMessageAsync(occurrence.Args, occurrence.Timestamp, occurrence.RetainedSequence,
-            occurrence.StoreGeneration, occurrence.DestructiveRevision, occurrence.OwnerConnectionId);
-    }
-
     private async Task ProcessMessageAsync(
         MqttApplicationMessageReceivedEventArgs e, DateTime timestamp, long? retainedSequence,
         long storeGeneration, long destructiveRevision, Guid? ownerConnectionId)
     {
+        if (InboundPayloadLimit.IsExceeded(e.ApplicationMessage.Payload.Length, performanceSettings))
+            return;
+
         var topic = e.ApplicationMessage.Topic;
         var state = CaptureHandlerState();
         if (ownerConnectionId is { } owner && owner != Guid.Empty && owner != state.ConnectionId)

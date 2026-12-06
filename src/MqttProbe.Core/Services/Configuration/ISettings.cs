@@ -76,6 +76,7 @@ public interface IPerformanceSettings
     public Task SetMaxMessagesPerSecondAsync(int value);
     public Task SetMaxDisplayMessagesAsync(int value);
     public Task SetMaxTopicNodesAsync(int value);
+    public Task SetMaxInboundPayloadBytesAsync(int value);
 }
 
 public interface IAuthSettings

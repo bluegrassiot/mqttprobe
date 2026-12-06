@@ -10,6 +10,7 @@ internal sealed class InboundRateLimiter(
 {
     private readonly Lock _sync = new();
     private FixedWindowRateLimiter _limiter = Build(performanceSettings.Performance.MaxMessagesPerSecond);
+    private int _appliedPermitLimit = performanceSettings.Performance.MaxMessagesPerSecond;
     private bool _limitLogged;
     private bool _disposed;
     private long _droppedCount;
@@ -46,21 +47,22 @@ internal sealed class InboundRateLimiter(
 
     public void Rebuild()
     {
-        var replacement = Build(performanceSettings.Performance.MaxMessagesPerSecond);
-
         FixedWindowRateLimiter previous;
         lock (_sync)
         {
             // Settings changes fan out to every subscriber and are awaited by the settings
             // UI, so a rebuild racing disposal must retire quietly rather than throw.
-            if (_disposed)
-            {
-                replacement.Dispose();
-                return;
-            }
+            if (_disposed) return;
+
+            var permitLimit = performanceSettings.Performance.MaxMessagesPerSecond;
+
+            // A settings change that leaves the rate untouched must not refill the current
+            // fixed window; only a new permit limit needs a replacement limiter.
+            if (permitLimit == _appliedPermitLimit) return;
 
             previous = _limiter;
-            _limiter = replacement;
+            _limiter = Build(permitLimit);
+            _appliedPermitLimit = permitLimit;
         }
 
         try { previous.Dispose(); }

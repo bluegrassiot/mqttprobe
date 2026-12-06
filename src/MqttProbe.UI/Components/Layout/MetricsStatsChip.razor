@@ -173,6 +173,7 @@
     private bool _disposed;
     private bool _droppingRecently;
     private long _lastDroppedCount;
+    private long _lastOversizedDroppedCount;
     private int _storedMessages;
     private int _topicNodes;
     private UxMetricsSnapshot _snapshot = null!;
@@ -209,9 +210,12 @@
     private void Poll()
     {
         var previousDropped = _lastDroppedCount;
+        var previousOversizedDropped = _lastOversizedDroppedCount;
         _snapshot = Metrics.GetSnapshot();
         _lastDroppedCount = _snapshot.MessagesDropped;
-        _droppingRecently = _snapshot.MessagesDropped > previousDropped;
+        _lastOversizedDroppedCount = _snapshot.MessagesOversizedDropped;
+        _droppingRecently = _snapshot.MessagesDropped > previousDropped
+            || _snapshot.MessagesOversizedDropped > previousOversizedDropped;
         _storedMessages = MessageStoreManagerService.TotalStoredMessages;
         _topicNodes = MessageStoreManagerService.TopicNodeCount;
     }

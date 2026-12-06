@@ -160,7 +160,7 @@ public class MessageTimeBrowserTests : BunitTestContext
         var (provider, browser) = RenderBrowser();
         browser.FindAll(".payload-row")[0].Click();
 
-        var zone = browser.Find("[data-received-zone]");
+        var zone = browser.WaitForElement("[data-received-zone]");
         zone.Focus();
         provider.WaitForAssertion(() => provider.FindAll(".mud-tooltip.mud-popover-open").Should().ContainSingle());
 

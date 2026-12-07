@@ -93,15 +93,34 @@ if [[ "$NEED_UNIT_TESTS" -eq 1 ]]; then
             exit 1
         fi
     fi
-    if ! dotnet test "$ROOT/tests/MqttProbe.Core.Tests/MqttProbe.Core.Tests.csproj" \
-            --no-build -nologo; then
-        fail "Tests (Core unit)"
-        print_total
-        exit 1
-    fi
-    if ! dotnet test "$ROOT/tests/MqttProbe.UI.Tests/MqttProbe.UI.Tests.csproj" \
-            --no-build -nologo; then
-        fail "Tests (UI unit)"
+    TEST_LOG_DIR="$(mktemp -d)"
+    trap 'rm -rf "$TEST_LOG_DIR"' EXIT
+    printf "  running Core and UI suites concurrently\n"
+
+    dotnet test "$ROOT/tests/MqttProbe.Core.Tests/MqttProbe.Core.Tests.csproj" \
+        --no-build -nologo >"$TEST_LOG_DIR/core.log" 2>&1 &
+    CORE_TEST_PID=$!
+    dotnet test "$ROOT/tests/MqttProbe.UI.Tests/MqttProbe.UI.Tests.csproj" \
+        --no-build -nologo >"$TEST_LOG_DIR/ui.log" 2>&1 &
+    UI_TEST_PID=$!
+
+    CORE_TEST_RC=0
+    UI_TEST_RC=0
+    wait "$CORE_TEST_PID" || CORE_TEST_RC=$?
+    wait "$UI_TEST_PID" || UI_TEST_RC=$?
+
+    FAILED_SUITES=()
+    [[ "$CORE_TEST_RC" -ne 0 ]] && FAILED_SUITES+=("Core")
+    [[ "$UI_TEST_RC" -ne 0 ]] && FAILED_SUITES+=("UI")
+
+    if [[ ${#FAILED_SUITES[@]} -gt 0 ]]; then
+        printf "\n${RED}Failed suites: %s${RESET}\n" "${FAILED_SUITES[*]}"
+        for suite in "${FAILED_SUITES[@]}"; do
+            suite_log=$(printf '%s' "$suite" | tr '[:upper:]' '[:lower:]')
+            printf "\n--- %s test output ---\n" "$suite"
+            cat "$TEST_LOG_DIR/$suite_log.log"
+        done
+        fail "Tests (unit: ${FAILED_SUITES[*]})"
         print_total
         exit 1
     fi

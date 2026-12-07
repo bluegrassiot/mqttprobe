@@ -39,23 +39,25 @@ public class RefreshCoalescerTests
     }
 
     [Test]
-    public async Task BurstOfRequests_RefreshesAtTheWindowRate()
+    public void BurstOfRequests_RefreshesAtTheWindowRate()
     {
         var refreshes = 0;
-        var requests = 0;
-        using var coalescer = CreateCoalescer(windowMs: 50, () => Interlocked.Increment(ref refreshes));
+        // The window never elapses on its own, so each explicit tick stands in for one window.
+        using var coalescer = CreateCoalescer(windowMs: 600_000, () => Interlocked.Increment(ref refreshes));
 
-        var deadline = Environment.TickCount64 + 300;
-        while (Environment.TickCount64 < deadline)
+        const int windows = 6;
+        const int requestsPerWindow = 5;
+        for (var window = 0; window < windows; window++)
         {
-            Interlocked.Increment(ref requests);
-            coalescer.Request();
-            await Task.Delay(5);
+            for (var i = 0; i < requestsPerWindow; i++)
+                coalescer.Request();
+
+            coalescer.Tick();
         }
 
-        Volatile.Read(ref requests).Should().BeGreaterThan(15);
-        Volatile.Read(ref refreshes).Should().BeInRange(1, 12,
-            "a burst trickles at the window rate rather than one refresh per request");
+        Volatile.Read(ref refreshes).Should().Be(windows,
+            "a burst of {0} requests trickles at the window rate rather than one refresh per request",
+            windows * requestsPerWindow);
     }
 
     [Test]

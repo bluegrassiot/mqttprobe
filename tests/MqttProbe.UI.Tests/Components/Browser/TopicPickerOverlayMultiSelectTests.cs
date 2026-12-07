@@ -168,8 +168,14 @@ public sealed class TopicPickerOverlayMultiSelectTests : BunitTestContext
         return topology;
     }
 
-    private static void ExpandAll(IRenderedComponent<TopicPickerOverlay> cut) =>
+    // The virtualized row list reaches the DOM on the renderer's next pass after the click, so the
+    // child rows are only queryable once the assertion below sees them.
+    private static void ExpandAll(IRenderedComponent<TopicPickerOverlay> cut)
+    {
         cut.Find("[aria-label='Expand all']").Click();
+        cut.WaitForAssertion(() => cut.FindAll(".topic-tree-row[data-depth='1']")
+            .Should().HaveCount(2, "Expand all should render both child rows"));
+    }
 
     private static IElement Row(IRenderedComponent<TopicPickerOverlay> cut, string path) =>
         cut.FindAll(".topic-tree-row")

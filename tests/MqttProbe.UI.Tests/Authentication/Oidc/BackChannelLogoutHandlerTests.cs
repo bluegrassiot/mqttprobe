@@ -321,7 +321,12 @@ public class BackChannelLogoutHandlerTests
         accepted.StatusCode.Should().Be(HttpStatusCode.OK);
         replay.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         record.AreGatesRevoked.Should().BeTrue();
-        host.Coordinator.GetSession(record.SessionId).Should().BeNull();
+
+        // The response is decided before cleanup ends, so the record leaves the
+        // registry only when the abandoned teardown finally unwinds.
+        await WaitUntilAsync(
+            () => host.Coordinator.GetSession(record.SessionId) is null,
+            TimeSpan.FromSeconds(10));
     }
 
     [Test]

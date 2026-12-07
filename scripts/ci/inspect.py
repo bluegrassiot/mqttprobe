@@ -16,8 +16,9 @@ jb builds the solution first (it needs the assemblies), so a full run takes a
 few minutes. Pass --no-build if you have already built.
 
 The exclusion globs matter more than they look: without them devskim scans
-.claude/worktrees (a full repo copy per agent worktree), node_modules, and
-publish output, which took one run from 144 findings to over 1400.
+.claude/worktrees and .worktrees (a full repo copy per agent worktree),
+node_modules, and publish output, which took one run from 144 findings to
+over 1400.
 
 Usage:
   ./scripts/ci/inspect.py                      # both tools
@@ -72,7 +73,7 @@ SOLUTION = "MqttProbe.slnx"
 # Anything that is not our source: build output, vendored code, agent worktrees
 # (each a full copy of the repo), and generated report trees.
 SKIP_DIRS = [
-    ".git", ".vs", ".claude", ".opencode", "bin", "obj", "node_modules",
+    ".git", ".vs", ".claude", ".opencode", ".worktrees", "bin", "obj", "node_modules",
     "external", "artifacts", "publish", "TestResults",
     # CI points NUGET_PACKAGES at the workspace, so the restored package cache
     # lands in the tree; scanning it added ~2900 findings from third-party XML.

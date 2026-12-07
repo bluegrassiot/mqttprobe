@@ -69,7 +69,7 @@ Use the single-context documentation in the external docs tree. See `D:/Projects
 
 Hooks live in `.githooks`, not `.git/hooks`. On a fresh clone they are inert until you run `git config core.hooksPath .githooks`, so without that every check in Verification passes by never running. Verify with `git config --get core.hooksPath`.
 
-`pre-commit` runs the security scan, actionlint, staged format check (`python scripts/ci/format-check.py --staged`), file-length check, blocking-awaits check, and comment check, each skipped when no staged file is relevant. `pre-push` builds `MqttProbe.NoMaui.slnf` and runs the Core and UI tests. Deliberate escape hatches are `SKIP_PRE_COMMIT=1` and `SKIP_PRE_PUSH=1`, but CI still runs everything on a PR, so prefer fixing failures.
+`pre-commit` runs the security scan, actionlint, staged format check (`python scripts/ci/format-check.py --staged`), file-length check, blocking-awaits check, and comment check, each skipped when no staged file is relevant. `pre-push` builds `MqttProbe.NoMaui.slnf` and runs the Core and UI tests concurrently. Deliberate escape hatches are `SKIP_PRE_COMMIT=1` and `SKIP_PRE_PUSH=1`, but CI still runs everything on a PR, so prefer fixing failures.
 
 ## Verification
 

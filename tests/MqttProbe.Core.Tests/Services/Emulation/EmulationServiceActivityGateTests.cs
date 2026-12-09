@@ -42,8 +42,8 @@ public class EmulationServiceActivityGateTests
         await new SettingsLoader(_document, new ConnectionSecrets(null, null), false, null)
             .LoadAsync();
 
-        _mockSessionState = Substitute.For<ISessionState>();
-        _mockSessionState.SelectedConnection.Returns(new Connection());
+        _mockSessionState = new SessionState();
+        _mockSessionState.SelectedConnection = new Connection();
 
         await _emulatorSettings.SetEmulatorPublishIntervalAsync(_mockSessionState.SelectedConnection.Id, 120_000);
         _mockNodeFactory = Substitute.For<ISparkplugNodeFactory>();
@@ -161,8 +161,13 @@ public class EmulationServiceActivityGateTests
                 return Task.CompletedTask;
             });
 
-        var act = () => service.StartAsync();
-        await act.Should().ThrowExactlyAsync<InvalidOperationException>();
+        var thrown = await FluentActions.Awaiting(() => service.StartAsync())
+            .Should().ThrowAsync<Exception>();
+
+        // Revocation is published asynchronously by the gate, so the cancelled run can
+        // surface before the service's own gate check does. Both mean the start failed.
+        (thrown.Which is InvalidOperationException or OperationCanceledException).Should().BeTrue(
+            "revoking the session while a runner starts must fail the start, but was {0}", thrown.Which);
 
         // Only the first runner should have been started; the second should have been skipped.
         startCount.Should().Be(1);
@@ -208,7 +213,15 @@ public class EmulationServiceActivityGateTests
         await service.StartAsync();
 
         capturedOptions.Should().NotBeNull();
-        capturedOptions!.CancellationToken.Should().Be(_gate.RevocationToken);
+        capturedOptions!.CancellationToken.Should().NotBeNull();
+        var sessionToken = capturedOptions.CancellationToken!.Value;
+        sessionToken.CanBeCanceled.Should().BeTrue();
+        sessionToken.IsCancellationRequested.Should().BeFalse();
+
+        _gate.Revoke();
+        await _gate.RevocationCompletion.WaitAsync(TimeSpan.FromSeconds(10));
+        sessionToken.IsCancellationRequested.Should().BeTrue(
+            "revoking the session must cancel the token the node was started with");
 
         await service.StopAsync();
         service.Dispose();
@@ -289,10 +302,12 @@ public class EmulationServiceActivityGateTests
                 return Task.CompletedTask;
             });
 
-        var act = () => service.StartAsync();
-        await act.Should().ThrowExactlyAsync<InvalidOperationException>();
+        var thrown = await FluentActions.Awaiting(() => service.StartAsync())
+            .Should().ThrowAsync<Exception>();
 
-        // Both runners should have been started, but the final recheck triggers rollback.
+        (thrown.Which is InvalidOperationException or OperationCanceledException).Should().BeTrue(
+            "revoking the session while the last runner starts must fail the start, but was {0}", thrown.Which);
+
         startCount.Should().Be(2);
         service.IsRunning.Should().BeFalse();
         // Both runners should have been stopped during rollback.

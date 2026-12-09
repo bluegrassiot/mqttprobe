@@ -45,8 +45,10 @@ internal static class SparkplugNodeOptionsBuilder
         }
 
         mqttClientId ??= config.NodeId + "-" + Guid.NewGuid().ToString("N")[..6];
-        var reconnectSeconds = connection.ReconnectDelay > 0 ? connection.ReconnectDelay : 5;
 
+        // Emulation owns the retry policy: an unexpected disconnect parks inside
+        // SparkplugNet until the per-run token is cancelled on a deliberate Stop.
+        // Automatic reconnect here would publish a new session behind the user's back.
         return new SparkplugNodeOptions(
             brokerAddress,
             connection.Port,
@@ -54,7 +56,7 @@ internal static class SparkplugNodeOptionsBuilder
             connection.User,
             connection.Password,
             null,
-            TimeSpan.FromSeconds(reconnectSeconds),
+            Timeout.InfiniteTimeSpan,
             SparkplugMqttProtocolVersion.V311,
             tlsOptions,
             webSocketOptions,

@@ -115,7 +115,6 @@ public class EmulationServiceTests
         node.Start(Arg.Any<SparkplugNodeOptions>()).Returns(Task.CompletedTask);
         node.Stop().Returns(Task.CompletedTask);
         node.PublishMetrics(Arg.Any<List<Metric>>()).Returns(Task.CompletedTask);
-        node.PublishNodeDeathMessage().Returns(Task.CompletedTask);
         node.PublishDeviceBirthMessage(Arg.Any<string>(), Arg.Any<List<Metric>>()).Returns(Task.CompletedTask);
         node.PublishDeviceMetrics(Arg.Any<string>(), Arg.Any<List<Metric>>()).Returns(Task.CompletedTask);
         node.IsConnected.Returns(isConnected);
@@ -185,25 +184,25 @@ public class EmulationServiceTests
     [Test]
     public async Task StopAsync_InFlight_WhenDispose_Lands_StillReleases()
     {
-        var nodeDeathEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseNodeDeath = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var stopEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseStop = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var node = SetupSuccessfulNode();
-        node.PublishNodeDeathMessage().Returns(async _ =>
+        node.Stop().Returns(async _ =>
         {
-            nodeDeathEntered.SetResult();
-            await releaseNodeDeath.Task;
+            stopEntered.SetResult();
+            await releaseStop.Task;
         });
 
         await _service.AddNodeAsync(SparkplugNode());
         await _service.StartAsync();
 
         var stop = _service.StopAsync();
-        await nodeDeathEntered.Task;
+        await stopEntered.Task;
 
         // Dispose lands while the stop still holds the semaphore. Releasing a disposed
         // semaphore throws, which would surface as a failed teardown.
         _service.Dispose();
-        releaseNodeDeath.SetResult();
+        releaseStop.SetResult();
 
         await stop;
     }
@@ -439,7 +438,7 @@ public class EmulationServiceTests
     }
 
     [Test]
-    public async Task StopAsync_PublishesNodeDeathAndStopsNodes()
+    public async Task StopAsync_LeavesNodeDeathToTheNodeStop()
     {
         var node = SetupSuccessfulNode();
         await _service.AddNodeAsync(SparkplugNode());
@@ -447,7 +446,7 @@ public class EmulationServiceTests
 
         await _service.StopAsync();
 
-        await node.Received(1).PublishNodeDeathMessage();
+        await node.DidNotReceive().PublishNodeDeathMessage();
         await node.Received(1).Stop();
     }
 

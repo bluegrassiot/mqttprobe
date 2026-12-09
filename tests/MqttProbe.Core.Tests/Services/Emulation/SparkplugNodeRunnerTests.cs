@@ -189,24 +189,8 @@ public class SparkplugNodeRunnerTests
         _quarantine.Received(1).Quarantine(
             Arg.Any<CertificateSessionResource>(),
             Arg.Is<string>(reason => reason != null && reason.Contains("StopAsync failed", StringComparison.Ordinal)));
-        // Once in the normal path, once in the best-effort teardown after the failure.
-        await node.Received(2).PublishNodeDeathMessage();
-    }
-
-    [Test]
-    public async Task StopAsync_WhenDeathMessageFails_StillStopsCleanly()
-    {
-        var node = SetupNode();
-        node.PublishNodeDeathMessage()
-            .Returns(Task.FromException(new InvalidOperationException("broker gone")));
-
-        var runner = Runner(NodeConfig(), TcpConnection());
-        await runner.StartAsync();
-
-        await runner.StopAsync();
-
-        runner.Status.Should().Be(NodeRuntimeStatus.Idle);
-        await node.Received(1).Stop();
+        // Only the best-effort teardown after the failed Stop; the normal path leaves NDEATH to Stop.
+        await node.Received(1).PublishNodeDeathMessage();
     }
 
     [Test]
@@ -363,7 +347,7 @@ public class SparkplugNodeRunnerTests
     }
 
     [Test]
-    public async Task StopAsync_after_revoke_skips_ndeath()
+    public async Task StopAsync_after_revoke_still_stops_the_node()
     {
         var gate = new RevocableSessionActivityGate();
         var node = SetupNode();
@@ -379,7 +363,68 @@ public class SparkplugNodeRunnerTests
     }
 
     [Test]
-    public async Task StopAsync_normal_stop_publishes_ndeath()
+    public async Task StopAsync_after_revoke_treats_cancelled_stop_as_clean_teardown()
+    {
+        var gate = new RevocableSessionActivityGate();
+        var node = SetupNode();
+        var runner = Runner(NodeConfig(), TcpConnection(), gate);
+        await runner.StartAsync();
+        node.Stop().Returns(Task.FromException(
+            new OperationCanceledException("death publish cancelled", gate.RevocationToken)));
+        node.IsConnected.Returns(false);
+
+        gate.Revoke();
+        var act = () => runner.StopAsync();
+
+        await act.Should().NotThrowAsync();
+        runner.Status.Should().Be(NodeRuntimeStatus.Idle);
+        _quarantine.DidNotReceiveWithAnyArgs().Quarantine(
+            Arg.Any<CertificateSessionResource>(), Arg.Any<string>());
+        ((IDisposable)node).Received(1).Dispose();
+    }
+
+    [Test]
+    public async Task StopAsync_after_revoke_with_unrelated_cancellation_faults_and_quarantines()
+    {
+        var conn = TcpConnection();
+        conn.UseTls = true;
+        conn.ClientCertificateAssetId = "asset-1";
+        using var cert = TestCertFactory.CreateRsaCert();
+        _certStore.LoadAsync(conn.Id, "asset-1").Returns(new ClientCertificateBundle(cert));
+
+        var gate = new RevocableSessionActivityGate();
+        var node = SetupNode();
+        var runner = Runner(NodeConfig(), conn, gate);
+        await runner.StartAsync();
+        node.Stop().Returns(Task.FromException(new OperationCanceledException("disconnect timed out")));
+        node.IsConnected.Returns(false);
+
+        gate.Revoke();
+        var act = () => runner.StopAsync();
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
+        runner.Status.Should().Be(NodeRuntimeStatus.Error);
+        _quarantine.Received(1).Quarantine(
+            Arg.Any<CertificateSessionResource>(),
+            Arg.Is<string>(reason => reason != null && reason.Contains("StopAsync failed", StringComparison.Ordinal)));
+    }
+
+    [Test]
+    public async Task StopAsync_cancelled_without_revocation_still_faults()
+    {
+        var node = SetupNode();
+        var runner = Runner(NodeConfig(), TcpConnection());
+        await runner.StartAsync();
+        node.Stop().Returns(Task.FromException(new TaskCanceledException("canceled by something else")));
+
+        var act = () => runner.StopAsync();
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
+        runner.Status.Should().Be(NodeRuntimeStatus.Error);
+    }
+
+    [Test]
+    public async Task StopAsync_normal_stop_leaves_ndeath_to_node_stop()
     {
         var node = SetupNode();
         var runner = Runner(NodeConfig(), TcpConnection());
@@ -387,7 +432,8 @@ public class SparkplugNodeRunnerTests
 
         await runner.StopAsync();
 
-        await node.Received(1).PublishNodeDeathMessage();
+        await node.DidNotReceive().PublishNodeDeathMessage();
         await node.Received(1).Stop();
+        runner.Status.Should().Be(NodeRuntimeStatus.Idle);
     }
 }

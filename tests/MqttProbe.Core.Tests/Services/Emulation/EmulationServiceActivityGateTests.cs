@@ -66,7 +66,6 @@ public class EmulationServiceActivityGateTests
         _mockNode.Start(Arg.Any<SparkplugNodeOptions>()).Returns(Task.CompletedTask);
         _mockNode.Stop().Returns(Task.CompletedTask);
         _mockNode.PublishMetrics(Arg.Any<List<Metric>>()).Returns(Task.CompletedTask);
-        _mockNode.PublishNodeDeathMessage().Returns(Task.CompletedTask);
         _mockNode.PublishDeviceBirthMessage(Arg.Any<string>(), Arg.Any<List<Metric>>()).Returns(Task.CompletedTask);
         _mockNode.PublishDeviceMetrics(Arg.Any<string>(), Arg.Any<List<Metric>>()).Returns(Task.CompletedTask);
         _mockNode.IsConnected.Returns(true);

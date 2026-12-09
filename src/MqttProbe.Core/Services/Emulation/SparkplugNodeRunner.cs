@@ -26,6 +26,7 @@ public class SparkplugNodeRunner(
     private MetricAliasMap? _aliases;
     private ISparkplugNode? _node;
     private CertificateSessionResource? _certResource;
+    private CancellationToken _revocationToken = CancellationToken.None;
     private bool _faulted;
 
     public Guid NodeId => config.Id;
@@ -59,6 +60,7 @@ public class SparkplugNodeRunner(
 
             var birthMetrics = BuildBirthMetrics();
             var revocationToken = activityGate?.RevocationToken ?? CancellationToken.None;
+            _revocationToken = revocationToken;
 
             localNode = config.UseMetricAliases
                 ? nodeFactory.Create(birthMetrics, SparkplugSpecificationVersion.Version30,
@@ -166,24 +168,20 @@ public class SparkplugNodeRunner(
         _node.DeviceMetricsWritten -= OnDeviceMetricsWritten;
         _writtenValues.Clear();
 
-        var isRevoked = activityGate?.IsActive == false;
-
         try
         {
-            if (_node.IsConnected && !isRevoked)
+            try
             {
-                try
-                {
-                    await _node.PublishNodeDeathMessage().ConfigureAwait(false);
-                }
-                catch (Exception ex)
-                {
-                    if (logger.IsEnabled(LogLevel.Debug))
-                        logger.LogDebug(ex, "Could not publish NDEATH for node {NodeId} (connection already gone — LWT will handle it)", config.NodeId);
-                }
+                // SparkplugNet's Stop publishes the session NDEATH for a connected node.
+                await _node.Stop().ConfigureAwait(false);
+            }
+            catch (OperationCanceledException ex)
+                when (ex.CancellationToken == _revocationToken && _revocationToken.IsCancellationRequested)
+            {
+                // Revocation cancels the NDEATH publish inside Stop. Its finally has
+                // already disconnected, and the gate forbids further outbound traffic.
             }
 
-            await _node.Stop().ConfigureAwait(false);
             (_node as IDisposable)?.Dispose();
             _node = null;
 

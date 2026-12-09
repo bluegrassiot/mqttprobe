@@ -15,7 +15,7 @@
     "MQTTnet@5.2.0.1603": {
       "license": "MIT"
     },
-    "SparkplugNet@1.5.0": {
+    "SparkplugNet@1.6.1": {
       "sourceUrl": "https://github.com/SeppPenner/SparkplugNet",
       "notes": "Package metadata points at the nuget.org page; this is the upstream repository."
     },

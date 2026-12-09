@@ -2147,7 +2147,7 @@
     },
     {
       "id": "SparkplugNet",
-      "version": "1.5.0",
+      "version": "1.6.1",
       "metadata": {
         "license": "MIT",
         "licenseUrl": "https://licenses.nuget.org/MIT",
@@ -5357,7 +5357,7 @@
     },
     {
       "id": "protobuf-net",
-      "version": "3.4.40",
+      "version": "3.4.51",
       "metadata": {
         "license": "Apache-2.0",
         "licenseUrl": "https://licenses.nuget.org/Apache-2.0",
@@ -5373,7 +5373,7 @@
     },
     {
       "id": "protobuf-net.Core",
-      "version": "3.4.40",
+      "version": "3.4.51",
       "metadata": {
         "license": "Apache-2.0",
         "licenseUrl": "https://licenses.nuget.org/Apache-2.0",

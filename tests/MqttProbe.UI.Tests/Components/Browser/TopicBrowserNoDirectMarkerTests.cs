@@ -76,13 +76,29 @@ public sealed class TopicBrowserNoDirectMarkerTests : BunitTestContext
     {
         var cut = Render<TopicBrowser>();
         EnsureMudProviders();
-        cut.FindAll(".mud-toolbar button")[0].Click();
+        cut.Find("[aria-label='Expand all']").Click();
+        cut.WaitForAssertion(
+            () => cut.FindAll(".topic-tree-row[data-depth='1']").Should().NotBeEmpty(
+                "Expand all should render the child rows"),
+            _refreshBound);
         return cut;
     }
 
-    private static IElement RowWith(IRenderedComponent<TopicBrowser> cut, string label) =>
-        cut.FindAll(".topic-tree-row")
-            .Single(row => row.QuerySelector(".flex-grow-1")!.TextContent.Trim() == label);
+    private static string RowLabel(IElement row) =>
+        row.QuerySelector(".flex-grow-1")!.TextContent.Trim();
+
+    private static IElement Row(IRenderedComponent<TopicBrowser> cut, string label) =>
+        cut.FindAll(".topic-tree-row").Single(row => RowLabel(row) == label);
+
+    private IElement RowWith(IRenderedComponent<TopicBrowser> cut, string label)
+    {
+        cut.WaitForAssertion(
+            () => cut.FindAll(".topic-tree-row").Any(row => RowLabel(row) == label)
+                .Should().BeTrue("the tree should render the '{0}' row", label),
+            _refreshBound);
+
+        return Row(cut, label);
+    }
 
     [Test]
     public async Task ResetClearsTheTreeAndNoDirectMarkerEverAppears()
@@ -113,15 +129,19 @@ public sealed class TopicBrowserNoDirectMarkerTests : BunitTestContext
         var cut = RenderExpanded();
         RowWith(cut, "temp").QuerySelector(".topic-node-icon.topic-role--branch")
             .Should().NotBeNull("the populated branch is a blue folder");
+        RowWith(cut, "temp").GetAttribute("data-message-topic")
+            .Should().Be("true", "the branch still holds its own message before the purge");
         RowWith(cut, "temp").QuerySelector(".topic-direct-badge").Should().BeNull();
 
         // The exclude purge Core performs for a matching topic filter.
         _excludes.PurgeExcludedTopic += Raise.Event<Action<string>>("sensors/temp");
 
         cut.WaitForAssertion(
-            () => RowWith(cut, "temp").QuerySelector(".topic-node-icon.topic-role--branch")
-                .Should().NotBeNull("the branch survives the purge of its own messages"),
+            () => Row(cut, "temp").GetAttribute("data-message-topic").Should().BeNull(
+                "the purge removes the branch's own message"),
             _refreshBound);
+        RowWith(cut, "temp").QuerySelector(".topic-node-icon.topic-role--branch")
+            .Should().NotBeNull("the branch survives the purge of its own messages");
         RowWith(cut, "room1").QuerySelector(".topic-node-icon.topic-role--leaf")
             .Should().NotBeNull("the topic below the purge is still an ordinary green circle");
         cut.FindAll(".topic-direct-badge").Should().BeEmpty();

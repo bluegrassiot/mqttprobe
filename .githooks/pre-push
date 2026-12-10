@@ -59,7 +59,12 @@ pass "Classify changes"
 
 if [[ "$NEED_SCRIPT_TESTS" -eq 1 ]]; then
     step "Tests (Python CI scripts)"
-    if ! python -m unittest discover -s scripts/ci/tests; then
+    if ! (
+        # Some tests create their own Git repositories.
+        git_local_vars=$(git rev-parse --local-env-vars) || exit 1
+        while IFS= read -r var; do unset "$var"; done <<< "$git_local_vars"
+        python -m unittest discover -s scripts/ci/tests
+    ); then
         fail "Tests (Python CI scripts)"
         print_total
         exit 1

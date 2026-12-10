@@ -35,7 +35,7 @@ fi
 # subshell, so globals (NEED_*, CLASSIFY_DOCS_ONLY) would be lost.
 classify_push_paths <<< "$CHANGED"
 
-if [[ "$CLASSIFY_DOCS_ONLY" -eq 1 ]]; then
+if [[ "$CLASSIFY_DOCS_ONLY" -eq 1 && "$NEED_SCRIPT_TESTS" -eq 0 ]]; then
     skip_msg "docs-only (skip build/test)"
     print_total
     exit 0
@@ -46,7 +46,7 @@ BUILD_LABELS=()
 [[ "$NEED_MAUI_BUILD" -eq 1 ]] && BUILD_LABELS+=("MqttProbe.Maui")
 [[ "$NEED_DESKTOP_BUILD" -eq 1 ]] && BUILD_LABELS+=("MqttProbe.Desktop")
 
-if [[ ${#BUILD_LABELS[@]} -eq 0 && "$NEED_UNIT_TESTS" -eq 0 ]]; then
+if [[ ${#BUILD_LABELS[@]} -eq 0 && "$NEED_UNIT_TESTS" -eq 0 && "$NEED_SCRIPT_TESTS" -eq 0 ]]; then
     # Non-docs but nothing mapped (should not happen if unknown sets flags)
     NEED_NOMAUI_BUILD=1
     NEED_UNIT_TESTS=1
@@ -56,6 +56,16 @@ fi
 printf "  build: %s\n" "$([ ${#BUILD_LABELS[@]} -gt 0 ] && IFS=', ' && echo "${BUILD_LABELS[*]}" || echo none)"
 printf "  tests: %s\n" "$([ "$NEED_UNIT_TESTS" -eq 1 ] && echo yes || echo no)"
 pass "Classify changes"
+
+if [[ "$NEED_SCRIPT_TESTS" -eq 1 ]]; then
+    step "Tests (Python CI scripts)"
+    if ! python -m unittest discover -s scripts/ci/tests; then
+        fail "Tests (Python CI scripts)"
+        print_total
+        exit 1
+    fi
+    pass "Tests (Python CI scripts)"
+fi
 
 if [[ "$NEED_NOMAUI_BUILD" -eq 1 || "$NEED_MAUI_BUILD" -eq 1 || "$NEED_DESKTOP_BUILD" -eq 1 ]]; then
     step "Build"

@@ -75,6 +75,27 @@ def _run_bash(script: str, cwd: Path | None = None) -> subprocess.CompletedProce
 
 
 @unittest.skipUnless(shutil.which("bash"), "bash is unavailable")
+class TestPushScriptTests(unittest.TestCase):
+    def test_classifies_python_ci_suite_inputs(self):
+        for path, expected in (
+            ("Directory.Packages.props", "1"),
+            ("legal/generated/catalogue.json", "1"),
+            ("NOTICES", "1"),
+            ("scripts/legal/notices.py", "1"),
+            ("scripts/ci/tests/test_legal_resources.py", "1"),
+            (".githooks/pre-push", "1"),
+            ("src/MqttProbe.Core/Example.cs", "0"),
+            ("docs/guide.md", "0"),
+        ):
+            with self.subTest(path=path):
+                result = _run_bash(
+                    f"classify_push_paths <<< {shlex.quote(path)}; "
+                    f"(( NEED_SCRIPT_TESTS == {expected} ))"
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+
+@unittest.skipUnless(shutil.which("bash"), "bash is unavailable")
 class TestNewlineFilenamesReachEveryGate(unittest.TestCase):
     """A newline inside a staged filename must not skip any gate."""
 

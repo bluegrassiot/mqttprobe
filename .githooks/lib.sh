@@ -243,12 +243,13 @@ any_file_length_relevant_paths() {
 
 # Classify push paths from stdin. Sets globals:
 #   NEED_NOMAUI_BUILD NEED_UNIT_TESTS NEED_MAUI_BUILD NEED_DESKTOP_BUILD
-#   CLASSIFY_DOCS_ONLY (1/0)
+#   NEED_SCRIPT_TESTS CLASSIFY_DOCS_ONLY (1/0)
 classify_push_paths() {
     NEED_NOMAUI_BUILD=0
     NEED_UNIT_TESTS=0
     NEED_MAUI_BUILD=0
     NEED_DESKTOP_BUILD=0
+    NEED_SCRIPT_TESTS=0
     CLASSIFY_DOCS_ONLY=0
 
     local p any=0
@@ -260,6 +261,12 @@ classify_push_paths() {
         [[ -z "$p" ]] && continue
         any=1
         p=${p//\\//}
+
+        case "$p" in
+            Directory.Packages.props|NOTICES|legal/*|scripts/legal/*|scripts/ci/*|.githooks/*)
+                NEED_SCRIPT_TESTS=1
+                ;;
+        esac
 
         if ! is_docs_only_path "$p"; then
             all_docs=0

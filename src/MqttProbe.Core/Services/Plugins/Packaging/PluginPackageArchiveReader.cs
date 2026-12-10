@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using MqttProbe.Core.Models.Plugins;
@@ -13,6 +14,8 @@ internal sealed class PluginPackageArchiveReader(
     PluginArchiveLimits limits,
     ILoggerFactory loggerFactory)
 {
+    private const int MaxManifestBytes = 64 * 1024;
+
     private static readonly JsonSerializerOptions _schemaManifestOptions = new()
     {
         PropertyNameCaseInsensitive = true,
@@ -26,7 +29,12 @@ internal sealed class PluginPackageArchiveReader(
         string extractPath,
         CancellationToken ct)
     {
-        var copied = await CopyWithLimitAsync(package, archivePath, ct);
+        long? copied;
+
+        await using (var archiveFile = File.Create(archivePath))
+        {
+            copied = await CopyWithLimitAsync(package, archiveFile, limits.MaxCompressedBytes, ct);
+        }
 
         if (copied is null)
         {
@@ -47,10 +55,7 @@ internal sealed class PluginPackageArchiveReader(
                 $"Package does not contain {PluginManifestValidator.FileName} at its root.");
         }
 
-        using var reader = new StreamReader(await manifestEntry.OpenAsync(ct));
-        var manifest = PluginManifestValidator.Deserialize(await reader.ReadToEndAsync(ct));
-
-        var manifestResult = PluginManifestValidator.Validate(manifest, appInfo.GetVersion());
+        var (manifest, manifestResult) = await ReadManifestAsync(manifestEntry, appInfo.GetVersion(), ct);
 
         if (!manifestResult.IsValid)
         {
@@ -83,10 +88,30 @@ internal sealed class PluginPackageArchiveReader(
         return new PluginPackageArchiveReadResult(manifest, archivePath, extractPath, null);
     }
 
-    private async Task<long?> CopyWithLimitAsync(Stream source, string destinationPath, CancellationToken ct)
+    private static async Task<(PluginPackageManifest? Manifest, PluginValidationResult Result)>
+        ReadManifestAsync(ZipArchiveEntry entry, string appVersion, CancellationToken ct)
     {
-        await using var destination = File.Create(destinationPath);
+        using var buffer = new MemoryStream();
 
+        await using (var source = await entry.OpenAsync(ct))
+        {
+            if (await CopyWithLimitAsync(source, buffer, MaxManifestBytes, ct) is null)
+            {
+                return (null, PluginValidationResult.Fail(
+                    $"Package manifest exceeds the maximum size of {MaxManifestBytes} bytes."));
+            }
+        }
+
+        buffer.Position = 0;
+        using var reader = new StreamReader(buffer, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        var manifest = PluginManifestValidator.Deserialize(await reader.ReadToEndAsync(ct));
+
+        return (manifest, PluginManifestValidator.Validate(manifest, appVersion));
+    }
+
+    private static async Task<long?> CopyWithLimitAsync(
+        Stream source, Stream destination, long maxBytes, CancellationToken ct)
+    {
         var buffer = new byte[81920];
         long total = 0;
         int read;
@@ -95,7 +120,7 @@ internal sealed class PluginPackageArchiveReader(
         {
             total += read;
 
-            if (total > limits.MaxCompressedBytes)
+            if (total > maxBytes)
             {
                 return null;
             }
@@ -203,7 +228,7 @@ internal sealed class PluginPackageArchiveReader(
     {
         Directory.CreateDirectory(extractPath);
 
-        var buffer = new byte[81920];
+        var buffer = new byte[PluginPackageEntryExtractor.BufferSize];
         long totalUncompressed = 0;
 
         foreach (var entry in archive.Entries)
@@ -223,28 +248,18 @@ internal sealed class PluginPackageArchiveReader(
 
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
 
-            // Declared Length/CompressedLength are attacker-controlled central-directory
-            // values; ZipArchiveEntry.Open() does not truncate at them, so the only
-            // reliable cap is counting bytes as they are actually written to disk.
             using var source = entry.Open();
             using var target = File.Create(destination);
 
-            int read;
-
-            while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
-            {
-                ct.ThrowIfCancellationRequested();
-
-                totalUncompressed += read;
-
-                if (totalUncompressed > limits.MaxUncompressedBytes)
-                {
-                    throw new PluginPackageExpansionLimitExceededException(
-                        $"Package expands to more than the permitted {limits.MaxUncompressedBytes} uncompressed bytes.");
-                }
-
-                target.Write(buffer, 0, read);
-            }
+            totalUncompressed = PluginPackageEntryExtractor.Copy(
+                source,
+                target,
+                buffer,
+                totalUncompressed,
+                limits.MaxUncompressedBytes,
+                entry.Length,
+                entry.Crc32,
+                ct);
         }
     }
 
@@ -262,6 +277,13 @@ internal sealed record PluginPackageArchiveReadResult(
 internal sealed class PluginPackageExpansionLimitExceededException : Exception
 {
     public PluginPackageExpansionLimitExceededException(string message) : base(message)
+    {
+    }
+}
+
+internal sealed class PluginPackageIntegrityException : Exception
+{
+    public PluginPackageIntegrityException(string message) : base(message)
     {
     }
 }

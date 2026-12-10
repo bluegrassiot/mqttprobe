@@ -1444,6 +1444,19 @@
       "applicability": "runtime"
     },
     {
+      "id": "nuget:system.io.hashing@11.0.0",
+      "name": "System.IO.Hashing",
+      "version": "11.0.0",
+      "license": "MIT",
+      "copyright": "© Microsoft Corporation. All rights reserved.",
+      "sourceUrl": "https://dot.net/",
+      "documentIds": [
+        "4790bb15f0edd1b105aecb05174fc6c589d4d9fad0c50616ef5f7dc365f1c8a6",
+        "ade4999f04711c7f8df29759ad4a521f23c64082c6debec5c6773705a69d4a77"
+      ],
+      "applicability": "runtime"
+    },
+    {
       "id": "nuget:system.io.pipelines@11.0.0",
       "name": "System.IO.Pipelines",
       "version": "11.0.0",

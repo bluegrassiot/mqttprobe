@@ -2242,6 +2242,30 @@
       "payload": {}
     },
     {
+      "id": "System.IO.Hashing",
+      "version": "11.0.0",
+      "metadata": {
+        "license": "MIT",
+        "licenseUrl": "https://licenses.nuget.org/MIT",
+        "licenseInformationOrigin": 0,
+        "projectUrl": "https://dot.net/",
+        "copyright": "© Microsoft Corporation. All rights reserved.",
+        "authors": "Microsoft",
+        "validationErrors": []
+      },
+      "documents": [
+        {
+          "title": "System.IO.Hashing package licence (THIRD-PARTY-NOTICES.TXT)",
+          "sha256": "4790bb15f0edd1b105aecb05174fc6c589d4d9fad0c50616ef5f7dc365f1c8a6",
+          "source": "embedded",
+          "sourcePath": "THIRD-PARTY-NOTICES.TXT",
+          "sourceUrl": "https://licenses.nuget.org/MIT"
+        }
+      ],
+      "extractor": null,
+      "payload": {}
+    },
+    {
       "id": "System.IO.Pipelines",
       "version": "11.0.0",
       "metadata": {

@@ -1329,9 +1329,9 @@
       "applicability": "runtime"
     },
     {
-      "id": "nuget:protobuf-net.core@3.4.40",
+      "id": "nuget:protobuf-net.core@3.4.51",
       "name": "protobuf-net.Core",
-      "version": "3.4.40",
+      "version": "3.4.51",
       "license": "Apache-2.0",
       "copyright": "",
       "sourceUrl": "https://protobuf-net.dev/",
@@ -1353,9 +1353,9 @@
       "applicability": "runtime"
     },
     {
-      "id": "nuget:protobuf-net@3.4.40",
+      "id": "nuget:protobuf-net@3.4.51",
       "name": "protobuf-net",
-      "version": "3.4.40",
+      "version": "3.4.51",
       "license": "Apache-2.0",
       "copyright": "",
       "sourceUrl": "https://protobuf-net.dev/",
@@ -1379,9 +1379,9 @@
       "licenseSourceUrl": "https://aka.ms/deprecateLicenseUrl"
     },
     {
-      "id": "nuget:sparkplugnet@1.5.0",
+      "id": "nuget:sparkplugnet@1.6.1",
       "name": "SparkplugNet",
-      "version": "1.5.0",
+      "version": "1.6.1",
       "license": "MIT",
       "copyright": "Copyright © Hämmer Electronics",
       "sourceUrl": "https://github.com/SeppPenner/SparkplugNet",

@@ -14,6 +14,7 @@ using MqttProbe.Core.Services.Security;
 using MqttProbe.Core.Services.Sparkplug;
 using MqttProbe.PluginContracts;
 using MqttProbe.Tests.Utilities;
+using SparkplugNet.Core;
 using SparkplugNet.Core.Enumerations;
 using SparkplugNet.Core.Node;
 using SparkplugNet.VersionB.Data;
@@ -59,8 +60,8 @@ public class EmulationServiceTests
         await new SettingsLoader(_document, new ConnectionSecrets(null, null), false, null)
             .LoadAsync();
 
-        _mockSessionState = Substitute.For<ISessionState>();
-        _mockSessionState.SelectedConnection.Returns(new Connection());
+        _mockSessionState = new SessionState();
+        _mockSessionState.SelectedConnection = new Connection();
 
         await _emulatorSettings.SetEmulatorPublishIntervalAsync(_mockSessionState.SelectedConnection.Id, 120_000);
         _mockNodeFactory = Substitute.For<ISparkplugNodeFactory>();
@@ -115,19 +116,63 @@ public class EmulationServiceTests
         node.Start(Arg.Any<SparkplugNodeOptions>()).Returns(Task.CompletedTask);
         node.Stop().Returns(Task.CompletedTask);
         node.PublishMetrics(Arg.Any<List<Metric>>()).Returns(Task.CompletedTask);
-        node.PublishNodeDeathMessage().Returns(Task.CompletedTask);
         node.PublishDeviceBirthMessage(Arg.Any<string>(), Arg.Any<List<Metric>>()).Returns(Task.CompletedTask);
         node.PublishDeviceMetrics(Arg.Any<string>(), Arg.Any<List<Metric>>()).Returns(Task.CompletedTask);
         node.IsConnected.Returns(isConnected);
-        _mockNodeFactory.Create(Arg.Any<List<Metric>>(), Arg.Any<SparkplugSpecificationVersion>())
-            .Returns(node);
+        var restartable = new RestartableNode(node);
+        _mockNodeFactory.Create(Arg.Any<List<Metric>>(), Arg.Any<SparkplugSpecificationVersion>(), Arg.Any<CancellationToken>())
+            .Returns(restartable);
         _mockNodeFactory.Create(
                 Arg.Any<List<Metric>>(),
                 Arg.Any<SparkplugSpecificationVersion>(),
                 Arg.Any<IReadOnlyList<string>>(),
-                Arg.Any<Func<string, List<Metric>>>())
-            .Returns(node);
+                Arg.Any<Func<string, List<Metric>>>(),
+                Arg.Any<CancellationToken>())
+            .Returns(restartable);
         return node;
+    }
+
+    // Only a session-restartable node is kept for reuse, so every reuse assertion runs
+    // against this wrapper while the calls stay observable on the inner substitute.
+    private sealed class RestartableNode(ISparkplugNode inner) : ISparkplugNode, ISparkplugNodeSessionRestarter
+    {
+        public bool IsConnected => inner.IsConnected;
+
+        public event Func<SparkplugBase<Metric>.SparkplugEventArgs, Task>? Connected
+        {
+            add => inner.Connected += value;
+            remove => inner.Connected -= value;
+        }
+
+        public event Func<SparkplugBase<Metric>.SparkplugEventArgs, Task>? Disconnected
+        {
+            add => inner.Disconnected += value;
+            remove => inner.Disconnected -= value;
+        }
+
+        public event Func<string, IReadOnlyList<Metric>, Task>? DeviceMetricsWritten
+        {
+            add => inner.DeviceMetricsWritten += value;
+            remove => inner.DeviceMetricsWritten -= value;
+        }
+
+        public Task Start(SparkplugNodeOptions options) => inner.Start(options);
+
+        public Task StartNewSession(
+            SparkplugNodeOptions options, IReadOnlyList<Metric> knownMetrics, CancellationToken revocationToken) =>
+            inner.Start(options);
+
+        public Task Stop() => inner.Stop();
+
+        public Task PublishMetrics(IReadOnlyList<Metric> metrics) => inner.PublishMetrics(metrics);
+
+        public Task PublishNodeDeathMessage() => inner.PublishNodeDeathMessage();
+
+        public Task PublishDeviceBirthMessage(string deviceId, IReadOnlyList<Metric> metrics) =>
+            inner.PublishDeviceBirthMessage(deviceId, metrics);
+
+        public Task PublishDeviceMetrics(string deviceId, IReadOnlyList<Metric> metrics) =>
+            inner.PublishDeviceMetrics(deviceId, metrics);
     }
 
     private static EmulatorNodeConfig SparkplugNode(string nodeId = "Node-1", params string[] deviceMetricNames)
@@ -185,27 +230,81 @@ public class EmulationServiceTests
     [Test]
     public async Task StopAsync_InFlight_WhenDispose_Lands_StillReleases()
     {
-        var nodeDeathEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseNodeDeath = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var stopEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseStop = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var node = SetupSuccessfulNode();
-        node.PublishNodeDeathMessage().Returns(async _ =>
+        node.Stop().Returns(async _ =>
         {
-            nodeDeathEntered.SetResult();
-            await releaseNodeDeath.Task;
+            stopEntered.SetResult();
+            await releaseStop.Task;
         });
 
         await _service.AddNodeAsync(SparkplugNode());
         await _service.StartAsync();
 
         var stop = _service.StopAsync();
-        await nodeDeathEntered.Task;
+        await stopEntered.Task;
 
         // Dispose lands while the stop still holds the semaphore. Releasing a disposed
         // semaphore throws, which would surface as a failed teardown.
         _service.Dispose();
-        releaseNodeDeath.SetResult();
+        releaseStop.SetResult();
 
         await stop;
+    }
+
+    [Test]
+    public async Task StopAsync_OneNodeFailsToStop_PreservesHealthySiblingAndSettles()
+    {
+        var stopFailure = new Exception("stop failed");
+        var stopFailed = false;
+
+        var healthy = Substitute.For<ISparkplugNode>();
+        healthy.Start(Arg.Any<SparkplugNodeOptions>()).Returns(Task.CompletedTask);
+        healthy.Stop().Returns(Task.CompletedTask);
+        healthy.PublishMetrics(Arg.Any<List<Metric>>()).Returns(Task.CompletedTask);
+        healthy.IsConnected.Returns(true);
+
+        var failing = Substitute.For<ISparkplugNode>();
+        failing.Start(Arg.Any<SparkplugNodeOptions>()).Returns(Task.CompletedTask);
+        failing.Stop().Returns(_ =>
+        {
+            if (stopFailed) return Task.CompletedTask;
+            stopFailed = true;
+            throw stopFailure;
+        });
+        failing.PublishMetrics(Arg.Any<List<Metric>>()).Returns(Task.CompletedTask);
+        failing.IsConnected.Returns(true);
+
+        ISparkplugNode[] sequence = [healthy, failing, failing, failing];
+        var created = 0;
+        _mockNodeFactory.Create(Arg.Any<List<Metric>>(), Arg.Any<SparkplugSpecificationVersion>(), Arg.Any<CancellationToken>())
+            .Returns(_ => new RestartableNode(sequence[created++]));
+
+        var healthyConfig = SparkplugNode("Node-1");
+        var failingConfig = SparkplugNode("Node-2");
+        await _service.AddNodeAsync(healthyConfig);
+        await _service.AddNodeAsync(failingConfig);
+        await _service.StartAsync();
+
+        var thrown = await FluentActions.Awaiting(() => _service.StopAsync())
+            .Should().ThrowAsync<Exception>();
+        thrown.Which.Should().BeSameAs(stopFailure,
+            "the runner's original stop failure must surface unchanged");
+
+        _service.IsRunning.Should().BeFalse();
+        _mockMetrics.Received(1).ClearEmulatorHealth();
+        _service.GetStatus(healthyConfig.Id).Should().Be(NodeRuntimeStatus.Idle);
+        _service.GetStatus(failingConfig.Id).Should().Be(NodeRuntimeStatus.Idle);
+
+        // The healthy sibling stopped cleanly, so its adapter is reused on the next start;
+        // only the node that failed to stop is rebuilt.
+        await _service.StartAsync();
+
+        _service.IsRunning.Should().BeTrue();
+        _mockNodeFactory.Received(3).Create(
+            Arg.Any<List<Metric>>(), Arg.Any<SparkplugSpecificationVersion>(), Arg.Any<CancellationToken>());
+        await healthy.Received(2).Start(Arg.Any<SparkplugNodeOptions>());
     }
 
     [Test]
@@ -216,7 +315,400 @@ public class EmulationServiceTests
 
         await _service.StartAsync();
 
-        _mockNodeFactory.Received(1).Create(Arg.Any<List<Metric>>(), Arg.Any<SparkplugSpecificationVersion>());
+        _mockNodeFactory.Received(1).Create(Arg.Any<List<Metric>>(), Arg.Any<SparkplugSpecificationVersion>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task StartAsync_AfterCleanStop_ReusesSparkplugRunner()
+    {
+        var node = SetupSuccessfulNode();
+        await _service.AddNodeAsync(SparkplugNode("Node-1", "Flow Rate"));
+
+        await _service.StartAsync();
+        await _service.StopAsync();
+        await _service.StartAsync();
+
+        _mockNodeFactory.Received(1).Create(
+            Arg.Any<List<Metric>>(), Arg.Any<SparkplugSpecificationVersion>(), Arg.Any<CancellationToken>());
+        await node.Received(2).Start(Arg.Any<SparkplugNodeOptions>());
+        await node.Received(2).PublishDeviceBirthMessage("Device-1", Arg.Any<List<Metric>>());
+    }
+
+    [Test]
+    public async Task StartAsync_AfterNodeConfigChange_DoesNotReuseSparkplugRunner()
+    {
+        var node = SetupSuccessfulNode();
+        var config = SparkplugNode("Node-1");
+        await _service.AddNodeAsync(config);
+
+        await _service.StartAsync();
+        await _service.StopAsync();
+
+        config.NodeId = "Node-2";
+        await _service.UpdateNodeAsync(config);
+        await _service.StartAsync();
+
+        _mockNodeFactory.Received(2).Create(
+            Arg.Any<List<Metric>>(), Arg.Any<SparkplugSpecificationVersion>(), Arg.Any<CancellationToken>());
+        await node.Received(2).Start(Arg.Any<SparkplugNodeOptions>());
+    }
+
+    [Test]
+    public async Task StartAsync_AfterConnectionChange_DoesNotReuseSparkplugRunner()
+    {
+        var node = SetupSuccessfulNode();
+        await _service.AddNodeAsync(SparkplugNode("Node-1"));
+
+        await _service.StartAsync();
+        await _service.StopAsync();
+
+        var changed = _mockSessionState.SelectedConnection.Clone();
+        changed.Host = "other-broker.local";
+        _mockSessionState.SelectedConnection = changed;
+        await _service.StartAsync();
+
+        _mockNodeFactory.Received(2).Create(
+            Arg.Any<List<Metric>>(), Arg.Any<SparkplugSpecificationVersion>(), Arg.Any<CancellationToken>());
+        await node.Received(2).Start(Arg.Any<SparkplugNodeOptions>());
+    }
+
+    [Test]
+    public async Task SetPublishIntervalAsync_AfterStop_StillReusesSparkplugRunner()
+    {
+        var node = SetupSuccessfulNode();
+        await _service.AddNodeAsync(SparkplugNode("Node-1", "Flow Rate"));
+
+        await _service.StartAsync();
+        await _service.StopAsync();
+        await _service.SetPublishIntervalAsync(1000);
+        await _service.StartAsync();
+
+        _mockNodeFactory.Received(1).Create(
+            Arg.Any<List<Metric>>(), Arg.Any<SparkplugSpecificationVersion>(), Arg.Any<CancellationToken>());
+        await node.Received(2).Start(Arg.Any<SparkplugNodeOptions>());
+    }
+
+    [Test]
+    public async Task AddNodeAsync_AfterStop_StillReusesUntouchedSparkplugRunner()
+    {
+        var node = SetupSuccessfulNode();
+        await _service.AddNodeAsync(SparkplugNode("Node-1"));
+
+        await _service.StartAsync();
+        await _service.StopAsync();
+        await _service.AddNodeAsync(SparkplugNode("Node-2"));
+        await _service.StartAsync();
+
+        _mockNodeFactory.Received(2).Create(
+            Arg.Any<List<Metric>>(), Arg.Any<SparkplugSpecificationVersion>(), Arg.Any<CancellationToken>());
+        await node.Received(3).Start(Arg.Any<SparkplugNodeOptions>());
+    }
+
+    [Test]
+    public async Task RemoveNodeAsync_DiscardsOnlyThatNodeFromReuse()
+    {
+        var node = SetupSuccessfulNode();
+        await _service.AddNodeAsync(SparkplugNode("Node-1"));
+        await _service.AddNodeAsync(SparkplugNode("Node-2"));
+        await _service.StartAsync();
+        await _service.StopAsync();
+
+        await _service.RemoveNodeAsync(_service.Nodes.Single(n => n.NodeId == "Node-2").Id);
+        await _service.StartAsync();
+
+        _mockNodeFactory.Received(2).Create(
+            Arg.Any<List<Metric>>(), Arg.Any<SparkplugSpecificationVersion>(), Arg.Any<CancellationToken>());
+        await node.Received(3).Start(Arg.Any<SparkplugNodeOptions>());
+    }
+
+    [Test]
+    public async Task SetConnection_WhileStopping_DoesNotResurrectStoppedRunner()
+    {
+        var connectionId = _mockSessionState.SelectedConnection.Id;
+        var node = SetupSuccessfulNode();
+        await _service.AddNodeAsync(SparkplugNode("Node-1"));
+
+        await _service.StartAsync();
+
+        var stopGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var stopEntered = new SemaphoreSlim(0);
+        node.Stop().Returns(_ =>
+        {
+            stopEntered.Release();
+            return stopGate.Task;
+        });
+
+        var stop = _service.StopAsync();
+        await stopEntered.WaitAsync(TimeSpan.FromSeconds(5));
+
+        _service.SetConnection(Guid.NewGuid());
+        stopGate.SetResult();
+        await stop.WaitAsync(TimeSpan.FromSeconds(5));
+
+        _service.SetConnection(connectionId);
+        await _service.StartAsync();
+
+        _mockNodeFactory.Received(2).Create(
+            Arg.Any<List<Metric>>(), Arg.Any<SparkplugSpecificationVersion>(), Arg.Any<CancellationToken>());
+        await node.Received(2).Start(Arg.Any<SparkplugNodeOptions>());
+    }
+
+    [Test]
+    public async Task ResetForConnectionAsync_WhileStarting_StopsTheEmulationItStarted()
+    {
+        var startGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var startEntered = new SemaphoreSlim(0);
+        var node = SetupSuccessfulNode();
+        node.Start(Arg.Any<SparkplugNodeOptions>()).Returns(_ =>
+        {
+            startEntered.Release();
+            return startGate.Task;
+        });
+        await _service.AddNodeAsync(SparkplugNode("Node-1"));
+
+        var start = _service.StartAsync();
+        await startEntered.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var reset = _service.ResetForConnectionAsync(Guid.NewGuid());
+        startGate.SetResult();
+
+        await start.WaitAsync(TimeSpan.FromSeconds(5));
+        await reset.WaitAsync(TimeSpan.FromSeconds(5));
+
+        _service.IsRunning.Should().BeFalse();
+        await node.Received(1).Stop();
+    }
+
+    [Test]
+    public async Task MainClientDisconnect_WhileStarting_AbortsStartAndStopsRunner()
+    {
+        var startGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var startEntered = new SemaphoreSlim(0);
+        var node = SetupSuccessfulNode();
+        node.Start(Arg.Any<SparkplugNodeOptions>()).Returns(_ =>
+        {
+            startEntered.Release();
+            return startGate.Task;
+        });
+        await _service.AddNodeAsync(SparkplugNode("Node-1"));
+
+        var start = _service.StartAsync();
+        await startEntered.WaitAsync(TimeSpan.FromSeconds(5));
+
+        await _disconnectedHandler!(new MqttClientDisconnectedEventArgs(
+                false, null!, MqttClientDisconnectReason.NormalDisconnection, null!, null!, null!))
+            .WaitAsync(TimeSpan.FromSeconds(5));
+        startGate.SetResult();
+
+        await FluentActions.Awaiting(() => start)
+            .Should().ThrowAsync<InvalidOperationException>();
+        _service.IsRunning.Should().BeFalse();
+        await node.Received(1).Stop();
+    }
+
+    [Test]
+    public async Task MainClientDisconnect_WhileStopping_DoesNotReenterTeardown()
+    {
+        var node = SetupSuccessfulNode();
+        await _service.AddNodeAsync(SparkplugNode("Node-1"));
+        await _service.StartAsync();
+
+        var stopGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var stopEntered = new SemaphoreSlim(0);
+        node.Stop().Returns(_ =>
+        {
+            stopEntered.Release();
+            return stopGate.Task;
+        });
+
+        var stop = _service.StopAsync();
+        await stopEntered.WaitAsync(TimeSpan.FromSeconds(5));
+
+        // The handler must not wait on the lifecycle semaphore the stop already holds.
+        await _disconnectedHandler!(new MqttClientDisconnectedEventArgs(
+                false, null!, MqttClientDisconnectReason.NormalDisconnection, null!, null!, null!))
+            .WaitAsync(TimeSpan.FromSeconds(5));
+
+        stopGate.SetResult();
+        await stop.WaitAsync(TimeSpan.FromSeconds(5));
+
+        _service.IsRunning.Should().BeFalse();
+        await node.Received(1).Stop();
+    }
+
+    [Test]
+    public async Task Dispose_WhileStarting_AbortsStartWithoutRunning()
+    {
+        var startGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var startEntered = new SemaphoreSlim(0);
+        var node = SetupSuccessfulNode();
+        node.Start(Arg.Any<SparkplugNodeOptions>()).Returns(_ =>
+        {
+            startEntered.Release();
+            return startGate.Task;
+        });
+        await _service.AddNodeAsync(SparkplugNode("Node-1"));
+
+        var start = _service.StartAsync();
+        await startEntered.WaitAsync(TimeSpan.FromSeconds(5));
+
+        _service.Dispose();
+        startGate.SetResult();
+
+        await FluentActions.Awaiting(() => start)
+            .Should().ThrowAsync<ObjectDisposedException>();
+        _service.IsRunning.Should().BeFalse();
+        await node.Received(1).Stop();
+    }
+
+    [Test]
+    public async Task Dispose_WhileFirstTickRuns_DoesNotStartPublishLoop()
+    {
+        var publishGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var publishInvoked = new SemaphoreSlim(0);
+        var node = SetupSuccessfulNode();
+        node.PublishMetrics(Arg.Any<List<Metric>>())
+            .Returns(_ =>
+            {
+                publishInvoked.Release();
+                return publishGate.Task;
+            });
+        await _service.AddNodeAsync(SparkplugNode("Node-1"));
+
+        var start = _service.StartAsync();
+        await publishInvoked.WaitAsync(TimeSpan.FromSeconds(5));
+
+        _service.Dispose();
+        publishGate.SetResult();
+
+        await FluentActions.Awaiting(() => start)
+            .Should().ThrowAsync<ObjectDisposedException>();
+        _service.IsRunning.Should().BeFalse();
+    }
+
+    [Test]
+    public async Task SetConnection_WhileFirstTickRuns_RollsBackCommittedRun()
+    {
+        var connectionId = _mockSessionState.SelectedConnection.Id;
+        var publishGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var publishInvoked = new SemaphoreSlim(0);
+        var node = SetupSuccessfulNode();
+        node.PublishMetrics(Arg.Any<List<Metric>>())
+            .Returns(_ =>
+            {
+                publishInvoked.Release();
+                return publishGate.Task;
+            });
+        var config = SparkplugNode("Node-1");
+        await _service.AddNodeAsync(config);
+
+        var start = _service.StartAsync();
+        await publishInvoked.WaitAsync(TimeSpan.FromSeconds(5));
+
+        // The first tick runs after TryCommitStart, so this invalidates a run that is
+        // already committed but has no publish loop yet.
+        _service.SetConnection(Guid.NewGuid());
+        publishGate.SetResult();
+
+        await FluentActions.Awaiting(() => start)
+            .Should().ThrowAsync<InvalidOperationException>();
+        _service.IsRunning.Should().BeFalse();
+        await node.Received(1).Stop();
+
+        // A committed run left behind would make IsRunning true and turn this into a no-op.
+        _service.SetConnection(connectionId);
+        _mockMetrics.ClearReceivedCalls();
+        await _service.StartAsync();
+
+        _service.IsRunning.Should().BeTrue();
+        await node.Received(2).Start(Arg.Any<SparkplugNodeOptions>());
+        _mockMetrics.Received(1).UpdateEmulatorHealth(
+            Arg.Any<int>(), Arg.Is<long>(cycles => cycles == 1), Arg.Any<int>());
+    }
+
+    [Test]
+    public async Task StartAsync_SelectionReplacedDuringFirstTick_DoesNotStartPublishLoop()
+    {
+        var publishGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var publishInvoked = new SemaphoreSlim(0);
+        var node = SetupSuccessfulNode();
+        node.PublishMetrics(Arg.Any<List<Metric>>())
+            .Returns(_ =>
+            {
+                publishInvoked.Release();
+                return publishGate.Task;
+            });
+        await _service.AddNodeAsync(SparkplugNode("Node-1"));
+
+        var start = _service.StartAsync();
+        await publishInvoked.WaitAsync(TimeSpan.FromSeconds(5));
+
+        // The first tick runs after TryCommitStart. A same-id edit replaces the selection
+        // without moving the service generation, so only the activation fence can stop this
+        // stale session from publishing on.
+        var replaced = _mockSessionState.SelectedConnection.Clone();
+        replaced.Host = "edited-broker.local";
+        _mockSessionState.SelectedConnection = replaced;
+        publishGate.SetResult();
+
+        await FluentActions.Awaiting(() => start)
+            .Should().ThrowAsync<InvalidOperationException>();
+        _service.IsRunning.Should().BeFalse();
+        await node.Received(1).Stop();
+        await node.Received(1).PublishMetrics(Arg.Any<List<Metric>>());
+    }
+
+    [Test]
+    public async Task StartAsync_AfterDispose_ThrowsObjectDisposed()
+    {
+        _service.Dispose();
+
+        var act = () => _service.StartAsync();
+
+        await act.Should().ThrowAsync<ObjectDisposedException>();
+    }
+
+    [Test]
+    public async Task StartAsync_DisposedInsidePreCaptureGateCheck_ThrowsObjectDisposedWithoutCreatingNodes()
+    {
+        var node = SetupSuccessfulNode();
+        await _service.AddNodeAsync(SparkplugNode());
+
+        var gate = Substitute.For<ISessionActivityGate>();
+        using var service = new EmulationService(
+            _emulatorSettings,
+            _mockNodeFactory,
+            _mockSessionState,
+            _mockMqttClient,
+            _mockMetrics,
+            _mockCertStore,
+            _mockQuarantine,
+            _pipeline,
+            Substitute.For<ILogger<EmulationService>>(),
+            _mockHealthCollector,
+            gate);
+        service.SetConnection(_mockSessionState.SelectedConnection.Id);
+
+        // Dispose lands after the initial precheck, inside the gate check, and before
+        // CaptureStartContext rechecks under the generation lock.
+        gate.When(g => g.EnsureActive()).Do(_ => service.Dispose());
+
+        var act = () => service.StartAsync();
+        await act.Should().ThrowExactlyAsync<ObjectDisposedException>();
+
+        _mockNodeFactory.DidNotReceiveWithAnyArgs().Create(
+            Arg.Any<List<Metric>>(),
+            Arg.Any<SparkplugSpecificationVersion>(),
+            Arg.Any<CancellationToken>());
+        _mockNodeFactory.DidNotReceiveWithAnyArgs().Create(
+            Arg.Any<List<Metric>>(),
+            Arg.Any<SparkplugSpecificationVersion>(),
+            Arg.Any<IReadOnlyList<string>>(),
+            Arg.Any<Func<string, List<Metric>>>(),
+            Arg.Any<CancellationToken>());
+        await node.DidNotReceiveWithAnyArgs().Start(Arg.Any<SparkplugNodeOptions>());
+        service.IsRunning.Should().BeFalse();
+        service.StartProgress.Should().BeNull();
     }
 
     [Test]
@@ -228,7 +720,7 @@ public class EmulationServiceTests
 
         await _service.StartAsync();
 
-        _mockNodeFactory.Received(2).Create(Arg.Any<List<Metric>>(), Arg.Any<SparkplugSpecificationVersion>());
+        _mockNodeFactory.Received(2).Create(Arg.Any<List<Metric>>(), Arg.Any<SparkplugSpecificationVersion>(), Arg.Any<CancellationToken>());
         await node.Received(2).Start(Arg.Any<SparkplugNodeOptions>());
     }
 
@@ -439,7 +931,7 @@ public class EmulationServiceTests
     }
 
     [Test]
-    public async Task StopAsync_PublishesNodeDeathAndStopsNodes()
+    public async Task StopAsync_LeavesNodeDeathToTheNodeStop()
     {
         var node = SetupSuccessfulNode();
         await _service.AddNodeAsync(SparkplugNode());
@@ -447,7 +939,7 @@ public class EmulationServiceTests
 
         await _service.StopAsync();
 
-        await node.Received(1).PublishNodeDeathMessage();
+        await node.DidNotReceive().PublishNodeDeathMessage();
         await node.Received(1).Stop();
     }
 
@@ -573,7 +1065,7 @@ public class EmulationServiceTests
     {
         var node = Substitute.For<ISparkplugNode>();
         node.Start(Arg.Any<SparkplugNodeOptions>()).Returns<Task>(_ => throw new Exception("Broker unavailable"));
-        _mockNodeFactory.Create(Arg.Any<List<Metric>>(), Arg.Any<SparkplugSpecificationVersion>()).Returns(node);
+        _mockNodeFactory.Create(Arg.Any<List<Metric>>(), Arg.Any<SparkplugSpecificationVersion>(), Arg.Any<CancellationToken>()).Returns(node);
         var config = SparkplugNode();
         await _service.AddNodeAsync(config);
 
@@ -762,7 +1254,8 @@ public class EmulationServiceTests
                 Arg.Any<List<Metric>>(),
                 Arg.Any<SparkplugSpecificationVersion>(),
                 Arg.Any<IReadOnlyList<string>>(),
-                Arg.Any<Func<string, List<Metric>>>())
+                Arg.Any<Func<string, List<Metric>>>(),
+                Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
                 capturedKnownMetrics = ci.ArgAt<List<Metric>>(0);
@@ -883,7 +1376,8 @@ public class EmulationServiceTests
         List<Metric>? capturedKnownMetrics = null;
         _mockNodeFactory.Create(
             Arg.Do<List<Metric>>(m => capturedKnownMetrics = m),
-            Arg.Any<SparkplugSpecificationVersion>()).Returns(node);
+            Arg.Any<SparkplugSpecificationVersion>(),
+            Arg.Any<CancellationToken>()).Returns(node);
 
         var config = SparkplugNode("Node-1", "Flow Rate");
         config.UseMetricAliases = false;
@@ -1002,7 +1496,8 @@ public class EmulationServiceTests
                 Arg.Any<List<Metric>>(),
                 Arg.Any<SparkplugSpecificationVersion>(),
                 Arg.Any<IReadOnlyList<string>>(),
-                Arg.Any<Func<string, List<Metric>>>())
+                Arg.Any<Func<string, List<Metric>>>(),
+                Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
                 capturedKnownMetrics = ci.ArgAt<List<Metric>>(0);
@@ -1038,7 +1533,8 @@ public class EmulationServiceTests
                 Arg.Any<List<Metric>>(),
                 Arg.Any<SparkplugSpecificationVersion>(),
                 Arg.Any<IReadOnlyList<string>>(),
-                Arg.Any<Func<string, List<Metric>>>())
+                Arg.Any<Func<string, List<Metric>>>(),
+                Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
                 capturedKnownMetrics = ci.ArgAt<List<Metric>>(0);
@@ -1077,7 +1573,8 @@ public class EmulationServiceTests
             Arg.Any<List<Metric>>(),
             Arg.Any<SparkplugSpecificationVersion>(),
             Arg.Any<IReadOnlyList<string>>(),
-            Arg.Any<Func<string, List<Metric>>>());
+            Arg.Any<Func<string, List<Metric>>>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Test]
@@ -1092,12 +1589,14 @@ public class EmulationServiceTests
 
         _mockNodeFactory.Received(1).Create(
             Arg.Any<List<Metric>>(),
-            Arg.Any<SparkplugSpecificationVersion>());
+            Arg.Any<SparkplugSpecificationVersion>(),
+            Arg.Any<CancellationToken>());
         _mockNodeFactory.DidNotReceive().Create(
             Arg.Any<List<Metric>>(),
             Arg.Any<SparkplugSpecificationVersion>(),
             Arg.Any<IReadOnlyList<string>>(),
-            Arg.Any<Func<string, List<Metric>>>());
+            Arg.Any<Func<string, List<Metric>>>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Test]
@@ -1228,7 +1727,7 @@ public class EmulationServiceTests
         node2.IsConnected.Returns(true);
 
         var callCount = 0;
-        _mockNodeFactory.Create(Arg.Any<List<Metric>>(), Arg.Any<SparkplugSpecificationVersion>())
+        _mockNodeFactory.Create(Arg.Any<List<Metric>>(), Arg.Any<SparkplugSpecificationVersion>(), Arg.Any<CancellationToken>())
             .Returns(_ => callCount++ == 0 ? node1 : node2);
 
         await _service.AddNodeAsync(SparkplugNode("Node-1"));
@@ -1297,7 +1796,7 @@ public class EmulationServiceTests
         node2.IsConnected.Returns(true);
 
         var callCount = 0;
-        _mockNodeFactory.Create(Arg.Any<List<Metric>>(), Arg.Any<SparkplugSpecificationVersion>())
+        _mockNodeFactory.Create(Arg.Any<List<Metric>>(), Arg.Any<SparkplugSpecificationVersion>(), Arg.Any<CancellationToken>())
             .Returns(_ => callCount++ == 0 ? node1 : node2);
 
         await _service.AddNodeAsync(SparkplugNode("Node-1"));
@@ -1321,6 +1820,174 @@ public class EmulationServiceTests
     }
 
     [Test]
+    public async Task StartAsync_SecondNodeFails_ReusesTheNodeThatRolledBackCleanly()
+    {
+        var healthy = Substitute.For<ISparkplugNode>();
+        healthy.Start(Arg.Any<SparkplugNodeOptions>()).Returns(Task.CompletedTask);
+        healthy.Stop().Returns(Task.CompletedTask);
+        healthy.PublishMetrics(Arg.Any<List<Metric>>()).Returns(Task.CompletedTask);
+        healthy.IsConnected.Returns(true);
+
+        var failing = Substitute.For<ISparkplugNode>();
+        failing.Start(Arg.Any<SparkplugNodeOptions>()).Returns<Task>(_ => throw new Exception("startup failed"));
+        failing.Stop().Returns(Task.CompletedTask);
+        failing.PublishMetrics(Arg.Any<List<Metric>>()).Returns(Task.CompletedTask);
+        failing.IsConnected.Returns(true);
+
+        ISparkplugNode[] sequence = [healthy, failing, failing, failing];
+        var created = 0;
+        _mockNodeFactory.Create(Arg.Any<List<Metric>>(), Arg.Any<SparkplugSpecificationVersion>(), Arg.Any<CancellationToken>())
+            .Returns(_ => new RestartableNode(sequence[created++]));
+
+        await _service.AddNodeAsync(SparkplugNode("Node-1"));
+        await _service.AddNodeAsync(SparkplugNode("Node-2"));
+
+        await FluentActions.Awaiting(() => _service.StartAsync())
+            .Should().ThrowAsync<Exception>().WithMessage("*startup failed*");
+        _service.IsRunning.Should().BeFalse();
+        await healthy.Received(1).Stop();
+
+        failing.Start(Arg.Any<SparkplugNodeOptions>()).Returns(Task.CompletedTask);
+        await _service.StartAsync();
+
+        _service.IsRunning.Should().BeTrue();
+        // Node-1's cleanly rolled-back adapter is reused; only Node-2 needs a new one.
+        _mockNodeFactory.Received(3).Create(
+            Arg.Any<List<Metric>>(), Arg.Any<SparkplugSpecificationVersion>(), Arg.Any<CancellationToken>());
+        await healthy.Received(2).Start(Arg.Any<SparkplugNodeOptions>());
+        await failing.Received(2).Start(Arg.Any<SparkplugNodeOptions>());
+    }
+
+    [Test]
+    public async Task StartAsync_RollbackStopFails_DoesNotReuseThatNode()
+    {
+        var stopFailed = false;
+        var unhealthy = Substitute.For<ISparkplugNode>();
+        unhealthy.Start(Arg.Any<SparkplugNodeOptions>()).Returns(Task.CompletedTask);
+        unhealthy.Stop().Returns(_ =>
+        {
+            if (stopFailed) return Task.CompletedTask;
+            stopFailed = true;
+            throw new Exception("rollback stop failed");
+        });
+        unhealthy.PublishMetrics(Arg.Any<List<Metric>>()).Returns(Task.CompletedTask);
+        unhealthy.IsConnected.Returns(true);
+
+        var failing = Substitute.For<ISparkplugNode>();
+        failing.Start(Arg.Any<SparkplugNodeOptions>()).Returns<Task>(_ => throw new Exception("startup failed"));
+        failing.Stop().Returns(Task.CompletedTask);
+        failing.PublishMetrics(Arg.Any<List<Metric>>()).Returns(Task.CompletedTask);
+        failing.IsConnected.Returns(true);
+
+        ISparkplugNode[] sequence = [unhealthy, failing, unhealthy, failing];
+        var created = 0;
+        _mockNodeFactory.Create(Arg.Any<List<Metric>>(), Arg.Any<SparkplugSpecificationVersion>(), Arg.Any<CancellationToken>())
+            .Returns(_ => new RestartableNode(sequence[created++]));
+
+        await _service.AddNodeAsync(SparkplugNode("Node-1"));
+        await _service.AddNodeAsync(SparkplugNode("Node-2"));
+
+        await FluentActions.Awaiting(() => _service.StartAsync())
+            .Should().ThrowAsync<Exception>().WithMessage("*startup failed*");
+
+        failing.Start(Arg.Any<SparkplugNodeOptions>()).Returns(Task.CompletedTask);
+        await _service.StartAsync();
+
+        _service.IsRunning.Should().BeTrue();
+        // A node that failed to stop is discarded, so both nodes are built again.
+        _mockNodeFactory.Received(4).Create(
+            Arg.Any<List<Metric>>(), Arg.Any<SparkplugSpecificationVersion>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task StartAsync_ConnectionSwitchDuringStart_ReadsSettingsForTheCapturedConnection()
+    {
+        var connectionId = _mockSessionState.SelectedConnection.Id;
+        var switchedId = Guid.NewGuid();
+        var config = SparkplugNode("Node-1");
+        var settings = Substitute.For<IEmulatorSettings>();
+        settings.GetEmulatorPublishIntervalMs(Arg.Any<Guid>()).Returns(120_000);
+
+        using var service = new EmulationService(
+            settings,
+            _mockNodeFactory,
+            _mockSessionState,
+            _mockMqttClient,
+            _mockMetrics,
+            _mockCertStore,
+            _mockQuarantine,
+            _pipeline,
+            Substitute.For<ILogger<EmulationService>>(),
+            _mockHealthCollector);
+        service.SetConnection(connectionId);
+
+        settings.GetEmulatorNodes(connectionId).Returns(_ =>
+        {
+            // The switch lands after the start captured its context and before its next
+            // settings read, so the start must not follow it onto the new connection.
+            service.SetConnection(switchedId);
+            return [config];
+        });
+
+        var act = () => service.StartAsync();
+        await act.Should().ThrowAsync<InvalidOperationException>();
+
+        settings.Received(1).GetEmulatorPublishIntervalMs(connectionId);
+        settings.DidNotReceive().GetEmulatorPublishIntervalMs(switchedId);
+    }
+
+    [Test]
+    public async Task StartAsync_SelectionReboundBeforeServiceBind_RejectsWithoutStartingRunners()
+    {
+        var node = SetupSuccessfulNode();
+        await _service.AddNodeAsync(SparkplugNode("Node-1"));
+
+        // The new connection attempt replaces the selection before this service is rebound,
+        // so its settings key still names the previous connection.
+        _mockSessionState.SelectedConnection = new Connection { Host = "next-broker.local" };
+
+        var act = () => _service.StartAsync();
+        await act.Should().ThrowAsync<InvalidOperationException>();
+
+        _mockNodeFactory.DidNotReceiveWithAnyArgs().Create(
+            Arg.Any<List<Metric>>(),
+            Arg.Any<SparkplugSpecificationVersion>(),
+            Arg.Any<CancellationToken>());
+        await node.DidNotReceiveWithAnyArgs().Start(Arg.Any<SparkplugNodeOptions>());
+        _service.IsRunning.Should().BeFalse();
+        _service.StartProgress.Should().BeNull();
+    }
+
+    [Test]
+    public async Task StartAsync_SelectionReplacedDuringStart_RollsBackBeforeCommit()
+    {
+        var startGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var startEntered = new SemaphoreSlim(0);
+        var node = SetupSuccessfulNode();
+        node.Start(Arg.Any<SparkplugNodeOptions>()).Returns(_ =>
+        {
+            startEntered.Release();
+            return startGate.Task;
+        });
+        await _service.AddNodeAsync(SparkplugNode("Node-1"));
+
+        var start = _service.StartAsync();
+        await startEntered.WaitAsync(TimeSpan.FromSeconds(5));
+
+        // Same connection id, edited values: the service generation does not move, so only
+        // the selection recheck can see that the runners were built from a stale snapshot.
+        var replaced = _mockSessionState.SelectedConnection.Clone();
+        replaced.Host = "edited-broker.local";
+        _mockSessionState.SelectedConnection = replaced;
+        startGate.SetResult();
+
+        await FluentActions.Awaiting(() => start)
+            .Should().ThrowAsync<InvalidOperationException>();
+        _service.IsRunning.Should().BeFalse();
+        await node.Received(1).Stop();
+    }
+
+    [Test]
     public async Task StartAsync_RetryAfterFailure_CapturesOnlyRetryEvents()
     {
         var failNode = Substitute.For<ISparkplugNode>();
@@ -1329,7 +1996,7 @@ public class EmulationServiceTests
         failNode.Stop().Returns(Task.CompletedTask);
         failNode.PublishMetrics(Arg.Any<List<Metric>>()).Returns(Task.CompletedTask);
         failNode.IsConnected.Returns(true);
-        _mockNodeFactory.Create(Arg.Any<List<Metric>>(), Arg.Any<SparkplugSpecificationVersion>())
+        _mockNodeFactory.Create(Arg.Any<List<Metric>>(), Arg.Any<SparkplugSpecificationVersion>(), Arg.Any<CancellationToken>())
             .Returns(failNode);
 
         await _service.AddNodeAsync(SparkplugNode("Node-1"));
@@ -1346,7 +2013,7 @@ public class EmulationServiceTests
         successNode.Stop().Returns(Task.CompletedTask);
         successNode.PublishMetrics(Arg.Any<List<Metric>>()).Returns(Task.CompletedTask);
         successNode.IsConnected.Returns(true);
-        _mockNodeFactory.Create(Arg.Any<List<Metric>>(), Arg.Any<SparkplugSpecificationVersion>())
+        _mockNodeFactory.Create(Arg.Any<List<Metric>>(), Arg.Any<SparkplugSpecificationVersion>(), Arg.Any<CancellationToken>())
             .Returns(successNode);
 
         await _service.AddNodeAsync(SparkplugNode("Node-2"));
@@ -1379,7 +2046,7 @@ public class EmulationServiceTests
         node.PublishDeviceMetrics(Arg.Any<string>(), Arg.Any<List<Metric>>())
             .Returns(Task.CompletedTask);
         node.IsConnected.Returns(true);
-        _mockNodeFactory.Create(Arg.Any<List<Metric>>(), Arg.Any<SparkplugSpecificationVersion>())
+        _mockNodeFactory.Create(Arg.Any<List<Metric>>(), Arg.Any<SparkplugSpecificationVersion>(), Arg.Any<CancellationToken>())
             .Returns(node);
 
         await _service.AddNodeAsync(SparkplugNode("Node-1"));

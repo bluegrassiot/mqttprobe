@@ -625,6 +625,12 @@ Verify:     python scripts/legal/notices.py check
     Source: https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet
     Texts: MIT License (generic text)
 
+  System.IO.Hashing 11.0.0
+    Licence: MIT
+    Copyright: © Microsoft Corporation. All rights reserved.
+    Source: https://dot.net/
+    Texts: Microsoft.Extensions.Configuration package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
+
   System.IO.Pipelines 11.0.0
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.

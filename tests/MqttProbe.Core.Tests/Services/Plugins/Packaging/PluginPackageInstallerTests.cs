@@ -212,11 +212,25 @@ public class PluginPackageInstallerTests
 
         outcome.Succeeded.Should().BeFalse(
             "padding.txt declares a 1-byte expansion but really expands past the limit; extraction must still stop it");
-        outcome.Error.Should().Contain("1000",
-            "the specific expansion-limit message must reach the caller, not the generic install-failed fallback");
+        outcome.Error.Should().MatchRegex("(1000|checksum)",
+            "the specific rejection must reach the caller, not the generic install-failed fallback");
 
         Directory.Exists(Path.Combine(_pluginFolder, ProtobufSchemaFolderLoader.FolderName, "demo"))
             .Should().BeFalse("a package whose real expansion exceeds the limit must never be published");
+    }
+
+    [Test]
+    public async Task Rejects_A_Package_Whose_Entry_Checksum_Does_Not_Match()
+    {
+        using var package = SchemaPackageWithCorruptedEntryChecksum();
+
+        var outcome = await CreateInstaller().InstallAsync(package, CancellationToken.None);
+
+        outcome.Succeeded.Should().BeFalse();
+        outcome.Error.Should().Contain("checksum");
+
+        Directory.Exists(Path.Combine(_pluginFolder, ProtobufSchemaFolderLoader.FolderName, "demo"))
+            .Should().BeFalse("a package with a corrupted entry must never be published");
     }
 
     [Test]

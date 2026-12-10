@@ -283,6 +283,18 @@ public sealed class PluginPackageArchiveReaderTests
     }
 
     [Test]
+    public async Task Rejects_A_Manifest_That_Exceeds_The_Manifest_Size_Limit()
+    {
+        using var package = ArchiveWith(
+            (PluginManifestValidator.FileName,
+                PluginManifestJson("demo", "1.0.0", name: new string('a', 70_000))));
+
+        var result = await ReadAsync(package);
+
+        Failure(result).Error.Should().Contain("manifest exceeds");
+    }
+
+    [Test]
     public async Task Returns_Manifest_Validation_Failures_Through_Failure()
     {
         using var package = ArchiveWith(
@@ -374,7 +386,7 @@ public sealed class PluginPackageArchiveReaderTests
     }
 
     [Test]
-    public async Task Throws_The_Specific_Exception_When_Actual_Expansion_Exceeds_The_Limit()
+    public async Task Rejects_A_Package_Whose_Actual_Expansion_Exceeds_A_Falsified_Declared_Length()
     {
         using var package = PluginPackageTestData.SchemaPackageWithFalsifiedPaddingLength(realPaddingBytes: 200_000);
         var reader = CreateReader(limits: new PluginArchiveLimits
@@ -385,8 +397,28 @@ public sealed class PluginPackageArchiveReaderTests
 
         var act = async () => await ReadAsync(package, reader);
 
-        await act.Should().ThrowAsync<PluginPackageExpansionLimitExceededException>()
-            .WithMessage("Package expands to more than the permitted 1000 uncompressed bytes.");
+        var exception = await act.Should().ThrowAsync<Exception>(
+            "a falsified declared length must never let an oversized package through");
+
+        (exception.Which is PluginPackageExpansionLimitExceededException
+            || exception.Which is PluginPackageIntegrityException)
+            .Should().BeTrue();
+
+        if (exception.Which is PluginPackageExpansionLimitExceededException limitExceeded)
+        {
+            limitExceeded.Message.Should().Contain("1000");
+        }
+    }
+
+    [Test]
+    public async Task Rejects_A_Package_Whose_Entry_Checksum_Does_Not_Match()
+    {
+        using var package = PluginPackageTestData.SchemaPackageWithCorruptedEntryChecksum();
+
+        var act = async () => await ReadAsync(package);
+
+        await act.Should().ThrowAsync<PluginPackageIntegrityException>()
+            .WithMessage("*checksum*");
     }
 
     [Test]

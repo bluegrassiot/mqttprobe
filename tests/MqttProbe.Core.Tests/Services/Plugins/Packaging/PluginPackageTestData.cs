@@ -95,6 +95,26 @@ internal static class PluginPackageTestData
         return new MemoryStream(bytes);
     }
 
+    public static MemoryStream SchemaPackageWithCorruptedEntryChecksum()
+    {
+        var buffer = new MemoryStream();
+
+        using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            Write(zip, PluginManifestValidator.FileName, PluginManifestJson("demo", "1.0.0"));
+            Write(zip, ProtobufSchemaFolderLoader.ManifestFileName, SchemaManifestJson("demo.Reading"));
+
+            var entry = zip.CreateEntry("demo.proto", CompressionLevel.NoCompression);
+            using var writer = new StreamWriter(entry.Open(), Encoding.UTF8);
+            writer.Write(DemoProto);
+        }
+
+        var bytes = buffer.ToArray();
+        PatchCentralDirectoryCrc(bytes, "demo.proto");
+
+        return new MemoryStream(bytes);
+    }
+
     public static MemoryStream AssemblyPackage(string id, string dllSourcePath, string version = "1.0.0")
     {
         var buffer = new MemoryStream();
@@ -124,27 +144,36 @@ internal static class PluginPackageTestData
 
     private static void PatchCentralDirectoryUncompressedSize(byte[] zipBytes, string entryName, uint declaredSize)
     {
+        var offset = FindCentralDirectoryEntry(zipBytes, entryName) + 24;
+        BitConverter.GetBytes(declaredSize).CopyTo(zipBytes, offset);
+    }
+
+    private static void PatchCentralDirectoryCrc(byte[] zipBytes, string entryName)
+    {
+        var offset = FindCentralDirectoryEntry(zipBytes, entryName) + 16;
+        var crc = BitConverter.ToUInt32(zipBytes, offset);
+        BitConverter.GetBytes(crc ^ 0xFFFF_FFFFu).CopyTo(zipBytes, offset);
+    }
+
+    private static int FindCentralDirectoryEntry(byte[] zipBytes, string entryName)
+    {
         var nameBytes = Encoding.UTF8.GetBytes(entryName);
-        var signature = new byte[] { 0x50, 0x4B, 0x01, 0x02 };
 
         for (var i = 0; i + 46 <= zipBytes.Length; i++)
         {
-            if (zipBytes[i] != signature[0] || zipBytes[i + 1] != signature[1]
-                || zipBytes[i + 2] != signature[2] || zipBytes[i + 3] != signature[3])
+            if (zipBytes[i] != 0x50 || zipBytes[i + 1] != 0x4B
+                || zipBytes[i + 2] != 0x01 || zipBytes[i + 3] != 0x02)
             {
                 continue;
             }
 
             var nameLength = BitConverter.ToUInt16(zipBytes, i + 28);
 
-            if (nameLength != nameBytes.Length
-                || !zipBytes.AsSpan(i + 46, nameLength).SequenceEqual(nameBytes))
+            if (nameLength == nameBytes.Length
+                && zipBytes.AsSpan(i + 46, nameLength).SequenceEqual(nameBytes))
             {
-                continue;
+                return i;
             }
-
-            BitConverter.GetBytes(declaredSize).CopyTo(zipBytes, i + 24);
-            return;
         }
 
         throw new InvalidOperationException($"Central directory entry for '{entryName}' not found.");

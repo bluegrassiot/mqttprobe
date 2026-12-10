@@ -6,12 +6,13 @@ import importlib.util
 import io
 import os
 import shlex
-import shutil
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+
+from hook_bash import BASH, run_hook_bash
 
 SCRIPT = Path(__file__).resolve().parents[1] / "format-check.py"
 SPEC = importlib.util.spec_from_file_location("ci_format_selection", SCRIPT)
@@ -304,13 +305,9 @@ class TestScopedSelection(GitFixture):
             self.assertEqual(kwargs["cwd"], self.root)
 
 
-@unittest.skipUnless(shutil.which("bash"), "bash is unavailable")
+@unittest.skipUnless(BASH, "bash is unavailable")
 class TestPreCommitFormatSelection(unittest.TestCase):
     def test_hook_helper_recognizes_sources_and_full_fallback_inputs(self):
-        lib = Path(__file__).resolve().parents[3] / ".githooks" / "lib.sh"
-        lib_path = str(lib)
-        if os.name == "nt":
-            lib_path = f"/mnt/{lib.drive[0].lower()}/{lib.as_posix().split(':', 1)[1].lstrip('/')}"
         paths = [
             "src/Page.cshtml", "src/App.fsproj", "Directory.Build.props",
             "MqttProbe.slnx", "global.json", "config/NuGeT.CoNfIg",
@@ -318,23 +315,11 @@ class TestPreCommitFormatSelection(unittest.TestCase):
             "SRC/UPPER.CS", "CONFIG/NUGet.CONFIG",
         ]
         for path in paths:
-            result = subprocess.run(
-                ["bash", "-c", (
-                    f"source {shlex.quote(lib_path)}; "
-                    f"is_format_relevant_path {shlex.quote(path)}"
-                )],
-                check=False, capture_output=True, text=True,
-            )
+            result = run_hook_bash(f"is_format_relevant_path {shlex.quote(path)}")
             self.assertEqual(result.returncode, 0, f"{path}: {result.stderr}")
 
         newline_path = "src/newline\nname.cshtml"
-        array_check = subprocess.run(
-            ["bash", "-c", (
-                f"source {shlex.quote(lib_path)}; "
-                f"any_format_relevant_paths {shlex.quote(newline_path)}"
-            )],
-            check=False, capture_output=True, text=True,
-        )
+        array_check = run_hook_bash(f"any_format_relevant_paths {shlex.quote(newline_path)}")
         self.assertEqual(array_check.returncode, 0, array_check.stderr)
 
     def test_pre_commit_calls_staged_scope(self):

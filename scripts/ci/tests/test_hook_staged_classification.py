@@ -11,14 +11,14 @@ Run: python -m unittest discover -s scripts/ci/tests
 
 import os
 import shlex
-import shutil
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
+from hook_bash import BASH, run_hook_bash
+
 ROOT = Path(__file__).resolve().parents[3]
-LIB = ROOT / ".githooks" / "lib.sh"
 HOOK = ROOT / ".githooks" / "pre-commit"
 
 NL = "$'\n'"
@@ -53,28 +53,7 @@ FRAGMENTED = [
 ]
 
 
-def _bash_path(path: Path) -> str:
-    """Path usable from inside the bash that runs these tests (Git Bash or WSL)."""
-    text = str(path)
-    if os.name != "nt":
-        return text
-    drive, rest = text.split(":", 1)
-    wsl = f"/mnt/{drive.lower()}/{rest.lstrip('/').replace(chr(92), '/')}"
-    probe = subprocess.run(
-        ["bash", "-c", f'test -f "{wsl}" && echo ok || echo no'],
-        check=False, capture_output=True, text=True,
-    )
-    return wsl if probe.stdout.strip() == "ok" else text
-
-
-def _run_bash(script: str, cwd: Path | None = None) -> subprocess.CompletedProcess:
-    return subprocess.run(
-        ["bash", "-c", f"source {shlex.quote(_bash_path(LIB))}; {script}"],
-        check=False, capture_output=True, text=True, cwd=cwd,
-    )
-
-
-@unittest.skipUnless(shutil.which("bash"), "bash is unavailable")
+@unittest.skipUnless(BASH, "bash is unavailable")
 class TestPushScriptTests(unittest.TestCase):
     def test_classifies_python_ci_suite_inputs(self):
         for path, expected in (
@@ -88,21 +67,21 @@ class TestPushScriptTests(unittest.TestCase):
             ("docs/guide.md", "0"),
         ):
             with self.subTest(path=path):
-                result = _run_bash(
+                result = run_hook_bash(
                     f"classify_push_paths <<< {shlex.quote(path)}; "
                     f"(( NEED_SCRIPT_TESTS == {expected} ))"
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
 
 
-@unittest.skipUnless(shutil.which("bash"), "bash is unavailable")
+@unittest.skipUnless(BASH, "bash is unavailable")
 class TestNewlineFilenamesReachEveryGate(unittest.TestCase):
     """A newline inside a staged filename must not skip any gate."""
 
     def test_positional_classifiers_keep_newline_path_intact(self):
         for classifier, gate, path in GATES:
             with self.subTest(gate=gate, classifier=classifier):
-                result = _run_bash(f"{classifier} {path}")
+                result = run_hook_bash(f"{classifier} {path}")
                 self.assertEqual(
                     result.returncode, 0,
                     f"{gate}: {path!r} was not classified as relevant\n{result.stderr}",
@@ -117,7 +96,7 @@ class TestNewlineFilenamesReachEveryGate(unittest.TestCase):
         """
         for classifier, gate, path in FRAGMENTED:
             with self.subTest(gate=gate, classifier=classifier):
-                result = _run_bash(f"printf '%s\\n' {path} | {classifier}")
+                result = run_hook_bash(f"printf '%s\\n' {path} | {classifier}")
                 self.assertEqual(
                     result.returncode, 1,
                     f"{gate}: stdin classifier kept the flattened path; re-check "
@@ -125,6 +104,7 @@ class TestNewlineFilenamesReachEveryGate(unittest.TestCase):
                 )
 
 
+@unittest.skipUnless(BASH, "bash is unavailable")
 @unittest.skipIf(
     os.name == "nt", "Windows filesystems cannot hold a newline in a filename",
 )
@@ -150,7 +130,6 @@ class TestNulReadKeepsPathsIntact(unittest.TestCase):
             # Output is compared raw, so the embedded newline in the path and the
             # final record terminator are both asserted rather than stripped.
             script = (
-                f"source {shlex.quote(_bash_path(LIB))}; "
                 'STAGED_PATHS=(); while IFS= read -r -d \'\' p; do '
                 'STAGED_PATHS+=("$p"); done < "$1"; '
                 'printf "%s\\n" "${#STAGED_PATHS[@]}"; '
@@ -158,10 +137,7 @@ class TestNulReadKeepsPathsIntact(unittest.TestCase):
                 'if any_file_length_relevant_paths "${STAGED_PATHS[@]}"; then '
                 'printf "%s\\n" RELEVANT; else printf "%s\\n" SKIPPED; fi'
             )
-            result = subprocess.run(
-                ["bash", "-c", script, "hook-probe", str(dump)],
-                check=False, capture_output=True, text=True, cwd=repo,
-            )
+            result = run_hook_bash(script, str(dump), cwd=repo)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(
                 result.stdout, "1\nsrc/Odd\nName.cs\nRELEVANT\n",
@@ -177,7 +153,7 @@ class TestNulReadKeepsPathsIntact(unittest.TestCase):
             subprocess.run(["git", *args], cwd=repo, check=True, stdout=stdout)
 
 
-@unittest.skipUnless(shutil.which("bash"), "bash is unavailable")
+@unittest.skipUnless(BASH, "bash is unavailable")
 class TestPreCommitUsesPositionalClassifiers(unittest.TestCase):
     def test_hook_passes_the_array_to_every_gate(self):
         content = HOOK.read_text(encoding="utf-8")
@@ -216,10 +192,10 @@ class TestPreCommitUsesPositionalClassifiers(unittest.TestCase):
             ("any_comment_check_relevant_paths", "tests/T/Bad" + NL + "Test.cs"),
         ]
         for name, path in cases:
-            relevant = _run_bash(f"set -u; {name} {path}")
+            relevant = run_hook_bash(f"set -u; {name} {path}")
             self.assertEqual(relevant.returncode, 0, f"{name}: {relevant.stderr}")
 
-            empty = _run_bash(f"set -u; {name}")
+            empty = run_hook_bash(f"set -u; {name}")
             self.assertEqual(empty.returncode, 1, f"{name}: {empty.stderr}")
 
 

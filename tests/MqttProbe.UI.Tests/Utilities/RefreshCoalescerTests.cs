@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using MqttProbe.UI.Tests.TestHelpers;
 using MqttProbe.UI.Utilities;
 
@@ -36,6 +37,39 @@ public class RefreshCoalescerTests
 
         var refreshed = await WaitUntilAsync(() => Volatile.Read(ref refreshes) == 2, TimeSpan.FromMilliseconds(200));
         refreshed.Should().BeTrue("an event landing after an idle window refreshes promptly");
+    }
+
+    [Test]
+    public async Task Request_RightAfterARefresh_WaitsOutAFullWindow()
+    {
+        var refreshes = 0;
+        var firstRefreshAt = 0L;
+        var secondRefreshAt = 0L;
+        RefreshCoalescer? active = null;
+        using var coalescer = CreateCoalescer(windowMs: 300, () =>
+        {
+            var refresh = Interlocked.Increment(ref refreshes);
+            if (refresh == 1)
+            {
+                Volatile.Write(ref firstRefreshAt, Stopwatch.GetTimestamp());
+                active!.Request();
+            }
+            else if (refresh == 2)
+            {
+                Volatile.Write(ref secondRefreshAt, Stopwatch.GetTimestamp());
+            }
+        });
+        active = coalescer;
+
+        coalescer.Request();
+        var bothRefreshesRan = await WaitUntilAsync(
+            () => Volatile.Read(ref secondRefreshAt) != 0, TimeSpan.FromSeconds(5));
+        bothRefreshesRan.Should().BeTrue();
+
+        var elapsed = Stopwatch.GetElapsedTime(
+            Volatile.Read(ref firstRefreshAt), Volatile.Read(ref secondRefreshAt));
+        elapsed.Should().BeGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(200),
+            "a request made after the refresh callback starts still waits out a fresh window");
     }
 
     [Test]

@@ -289,8 +289,8 @@ public sealed class TopicBrowserIconKeyTests : BunitTestContext
         OpenIconKey(first);
         OpenIconKey(second);
 
-        var firstId = KeyId(first);
-        var secondId = KeyId(second);
+        var firstId = first.WaitForElement(".topic-icon-key").Id;
+        var secondId = second.WaitForElement(".topic-icon-key").Id;
 
         firstId.Should().NotBeNullOrWhiteSpace();
         firstId.Should().NotBe(secondId, "two mounted browsers must never share one DOM id");

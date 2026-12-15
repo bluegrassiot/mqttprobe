@@ -33,6 +33,15 @@ public sealed class MtlsBrokerFixture : IAsyncDisposable
     public byte[] ClientPfxBytes => ClientCert.Export(X509ContentType.Pfx, ClientPfxPassword);
     public string ClientPfxPassword => "test";
 
+    public async Task<string> GetLogsAsync(CancellationToken cancellationToken = default)
+    {
+        if (_container is null)
+            return string.Empty;
+
+        var (stdout, stderr) = await _container.GetLogsAsync(ct: cancellationToken);
+        return string.Concat(stdout, stderr);
+    }
+
     public static async Task<MtlsBrokerFixture> StartAsync(string? rejectedSubscriptionFilter = null)
     {
         var fixture = new MtlsBrokerFixture();

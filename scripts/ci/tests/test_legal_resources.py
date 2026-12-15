@@ -18,6 +18,9 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts" / "legal"))
 
 import catalogue as legal_catalogue  # noqa: E402
+import legal_versions  # noqa: E402
+
+SPARKPLUGNET_VERSION = legal_versions.package_version("SparkplugNet")
 
 UI_PROJECT = ROOT / "src" / "MqttProbe.UI" / "MqttProbe.UI.csproj"
 CATALOGUE = ROOT / "legal" / "generated" / "catalogue.json"
@@ -237,7 +240,10 @@ class LegalCatalogueTests(unittest.TestCase):
             for component in self.catalogue["components"]
             if component["name"] == "SparkplugNet"
         ]
-        self.assertEqual([component["id"] for component in matches], ["nuget:sparkplugnet@1.5.0"])
+        self.assertEqual(
+            [component["id"] for component in matches],
+            [f"nuget:sparkplugnet@{SPARKPLUGNET_VERSION}"],
+        )
         self.assertEqual(matches[0]["license"], "MIT")
         self.assertIn("Hämmer Electronics", matches[0]["copyright"])
         self.assertIn("SeppPenner/SparkplugNet", matches[0]["sourceUrl"])

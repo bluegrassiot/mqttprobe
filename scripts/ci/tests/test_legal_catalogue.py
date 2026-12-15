@@ -19,8 +19,11 @@ sys.path.insert(0, str(ROOT / "scripts" / "legal"))
 import catalogue  # noqa: E402
 import common  # noqa: E402
 import extract  # noqa: E402
+import legal_versions  # noqa: E402
 import profiles  # noqa: E402
 import refresh  # noqa: E402
+
+SPARKPLUGNET_VERSION = legal_versions.package_version("SparkplugNet")
 
 
 def fixture(test):
@@ -397,7 +400,7 @@ class SupplementSourceTests(unittest.TestCase):
             [entry for entry in components["components"] if entry["name"].lower() == "sparkplugnet"]
         )
         packages = json.loads((supplements / "packages.json").read_text(encoding="utf-8"))
-        entry = packages["packages"]["SparkplugNet@1.5.0"]
+        entry = packages["packages"][f"SparkplugNet@{SPARKPLUGNET_VERSION}"]
         self.assertNotIn("license", entry)
         self.assertIn("SeppPenner/SparkplugNet", entry["sourceUrl"])
         expressions = json.loads((supplements / "expressions.json").read_text(encoding="utf-8"))
@@ -408,7 +411,7 @@ class SupplementSourceTests(unittest.TestCase):
         packages, _, _ = catalogue.load_overrides()
         record = {
             "id": "SparkplugNet",
-            "version": "1.5.0",
+            "version": SPARKPLUGNET_VERSION,
             "metadata": {
                 "license": "MIT",
                 "licenseInformationOrigin": 0,
@@ -425,7 +428,7 @@ class SupplementSourceTests(unittest.TestCase):
         component = catalogue.load_extracted_package(
             record, documents, expressions, supplements, packages, [], []
         )
-        self.assertEqual(component["id"], "nuget:sparkplugnet@1.5.0")
+        self.assertEqual(component["id"], f"nuget:sparkplugnet@{SPARKPLUGNET_VERSION}")
         self.assertEqual(component["license"], "MIT")
         self.assertEqual(component["copyright"], "Copyright © Hämmer Electronics")
         self.assertEqual(component["sourceUrl"], "https://github.com/SeppPenner/SparkplugNet")

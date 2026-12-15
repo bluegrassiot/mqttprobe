@@ -101,13 +101,33 @@ internal sealed class AliasAwareKnownMetricStorage : SparkplugBase<Metric>.Known
         && metric.DataType == DataType.Boolean;
 }
 
-internal sealed class SparkplugNodeAdapter : ISparkplugNode
+internal interface ISparkplugNodeSessionRestarter
+{
+    public bool CanStartNewSession => true;
+    public Task StartNewSession(
+        SparkplugNodeOptions options, IReadOnlyList<Metric> knownMetrics, CancellationToken revocationToken);
+}
+
+internal sealed class SparkplugSessionBudget
+{
+    internal const int MaxSessions = 256;
+    private int _completedSessions;
+
+    internal bool CanStartAnotherSession => Volatile.Read(ref _completedSessions) < MaxSessions;
+
+    internal void RecordCompletedSession() => Interlocked.Increment(ref _completedSessions);
+}
+
+internal sealed class SparkplugNodeAdapter : ISparkplugNode, ISparkplugNodeSessionRestarter
 {
     private readonly SparkplugNode _node;
     private readonly ILogger? _logger;
     private readonly IReadOnlyList<string>? _deviceIds;
     private readonly Func<string, IReadOnlyList<Metric>>? _getDeviceBirthMetrics;
-    private readonly CancellationToken _revocationToken;
+    private readonly SparkplugSessionBudget _sessionBudget = new();
+    private CancellationToken _revocationToken;
+
+    public bool CanStartNewSession => _sessionBudget.CanStartAnotherSession;
 
     public SparkplugNodeAdapter(SparkplugNode node, IReadOnlyList<Metric> knownMetrics,
         IReadOnlyList<string>? deviceIds = null,
@@ -276,6 +296,18 @@ internal sealed class SparkplugNodeAdapter : ISparkplugNode
 
     public Task Start(SparkplugNodeOptions options) => _node.Start(options);
     public Task Stop() => _node.Stop();
+
+    async Task ISparkplugNodeSessionRestarter.StartNewSession(
+        SparkplugNodeOptions options, IReadOnlyList<Metric> knownMetrics, CancellationToken revocationToken)
+    {
+        _revocationToken = revocationToken;
+        // A deliberate restart starts a new session. Clear the device births the
+        // previous session registered so Start does not replay them before the
+        // runner publishes its own DBIRTHs; implicit reconnects keep their replay.
+        _node.KnownDevices.Clear();
+        await _node.Start(options, new AliasAwareKnownMetricStorage(knownMetrics)).ConfigureAwait(false);
+        _sessionBudget.RecordCompletedSession();
+    }
 
     public Task PublishMetrics(IReadOnlyList<Metric> metrics)
     {

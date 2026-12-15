@@ -21,6 +21,33 @@ public class SparkplugNodeAdapterTests
     }
 
     [Test]
+    public void SparkplugNodeAdapter_NewSessionRestarter_CanStartNewSession()
+    {
+        var node = new SparkplugNode(new List<Metric>(), SparkplugSpecificationVersion.Version30);
+        var adapter = new SparkplugNodeAdapter(node, new List<Metric>());
+
+        ((ISparkplugNodeSessionRestarter)adapter).CanStartNewSession.Should().BeTrue();
+    }
+
+    [Test]
+    public void SessionBudget_AllowsSession255AndRetiresAfter256()
+    {
+        var budget = new SparkplugSessionBudget();
+
+        for (var i = 0; i < 255; i++)
+        {
+            budget.CanStartAnotherSession.Should().BeTrue();
+            budget.RecordCompletedSession();
+        }
+
+        budget.CanStartAnotherSession.Should().BeTrue(
+            "session 255 still fits the 0..255 bdSeq range");
+        budget.RecordCompletedSession();
+        budget.CanStartAnotherSession.Should().BeFalse(
+            "a 257th start would publish bdSeq 256");
+    }
+
+    [Test]
     public void SparkplugNodeAdapter_IsConnected_FalseBeforeStart()
     {
         var factory = new SparkplugNodeFactory();

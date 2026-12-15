@@ -1,5 +1,5 @@
-using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using MQTTnet;
@@ -36,7 +36,7 @@ public interface IEmulationService : IDisposable
 
 public sealed record EmulationStartProgress(int InitializedNodeCount, int TotalNodeCount);
 
-public class EmulationService : IEmulationService
+public partial class EmulationService : IEmulationService
 {
     private readonly IEmulatorSettings _emulatorSettings;
     private readonly ISparkplugNodeFactory _nodeFactory;
@@ -51,14 +51,17 @@ public class EmulationService : IEmulationService
     private readonly ISessionActivityGate _activityGate;
 
     private List<INodeRunner> _runners = [];
+    private readonly SparkplugRunnerCache _restartableRunners = new();
+    private readonly Lock _generationLock = new();
     private CancellationTokenSource? _cts;
     private Task? _publishLoop;
     private long _publishCycles;
     private long _loopStartTimestamp;
-    private bool _disposed;
+    private long _generation;
+    private volatile bool _disposed;
     private Guid _connectionId;
     private EmulationStartProgress? _startProgress;
-    private readonly SemaphoreSlim _stopSemaphore = new(1, 1);
+    private readonly SemaphoreSlim _lifecycleSemaphore = new(1, 1);
 
     public EmulationStartProgress? StartProgress => _startProgress;
 
@@ -99,16 +102,40 @@ public class EmulationService : IEmulationService
 
     public void SetConnection(Guid connectionId)
     {
-        _connectionId = connectionId;
+        // Swap and bump inside one critical section: a start captures both under this same
+        // lock, so it can never pair the new generation with the connection it replaced and
+        // then commit runners built from the old connection's settings.
+        lock (_generationLock)
+        {
+            if (_connectionId != connectionId)
+            {
+                _generation++;
+                _connectionId = connectionId;
+                _restartableRunners.Clear();
+            }
+        }
+
         StateChanged?.Invoke();
     }
 
     public async Task ResetForConnectionAsync(Guid connectionId)
     {
-        if (IsRunning)
-            await StopAsync();
+        await _lifecycleSemaphore.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        try
+        {
+            InvalidateGeneration();
+            await StopCoreAsync();
+            // Runners belong to the connection that just stopped; drop them after the stop
+            // so the reuse cache cannot carry them into the new session.
+            _restartableRunners.Clear();
+            lock (_generationLock)
+                _connectionId = connectionId;
+        }
+        finally
+        {
+            _lifecycleSemaphore.Release();
+        }
 
-        _connectionId = connectionId;
         StateChanged?.Invoke();
     }
 
@@ -127,12 +154,14 @@ public class EmulationService : IEmulationService
     public async Task RemoveNodeAsync(Guid nodeId)
     {
         ThrowIfRunning();
+        _restartableRunners.Remove(nodeId);
         await _emulatorSettings.RemoveEmulatorNodeAsync(_connectionId, nodeId);
     }
 
     public async Task RemoveAllNodesAsync()
     {
         ThrowIfRunning();
+        _restartableRunners.Clear();
         await _emulatorSettings.RemoveAllEmulatorNodesAsync(_connectionId);
     }
 
@@ -163,10 +192,32 @@ public class EmulationService : IEmulationService
 
     public async Task StartAsync()
     {
+        // Serialized with StopAsync and ResetForConnectionAsync: a runner must not be
+        // checked out of the reuse cache while the teardown that would fill it is still
+        // running, and a reset must not land between a start and its commit.
+        await _lifecycleSemaphore.WaitAsync(CancellationToken.None);
+        try
+        {
+            await StartCoreAsync();
+        }
+        finally
+        {
+            _lifecycleSemaphore.Release();
+        }
+    }
+
+    private async Task StartCoreAsync()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
         if (IsRunning) return;
         _activityGate.EnsureActive();
 
-        var snapshot = CloneNodes(_emulatorSettings.GetEmulatorNodes(_connectionId));
+        // Captured together before the first await: the commit is fenced against the
+        // generation, every settings read uses the same connection id, and the connection
+        // the runners use is the one those settings belong to.
+        var start = CaptureStartSnapshot();
+
+        var snapshot = CloneNodes(_emulatorSettings.GetEmulatorNodes(start.ConnectionId));
         var totalNodes = snapshot.Count;
 
         _startProgress = new EmulationStartProgress(0, totalNodes);
@@ -174,45 +225,33 @@ public class EmulationService : IEmulationService
         catch { _startProgress = null; throw; }
 
         var startedRunners = new List<INodeRunner>();
+        var newRunners = new List<INodeRunner>();
+        CancellationTokenSource? committedCts = null;
         try
         {
-            var intervalMs = _emulatorSettings.GetEmulatorPublishIntervalMs(_connectionId);
-            var connection = _sessionState.SelectedConnection;
+            var intervalMs = _emulatorSettings.GetEmulatorPublishIntervalMs(start.ConnectionId);
             var sparkplugCount = snapshot.Count(n => n.Type == EmulatorNodeType.SparkplugB);
             var initialKnownMetrics = _healthMetrics.BuildSnapshot(sparkplugCount, 0);
 
-            var newRunners = snapshot
-                .Select(node => (INodeRunner)(node.Type == EmulatorNodeType.SparkplugB
-                    ? new SparkplugNodeRunner(node, _nodeFactory, connection, initialKnownMetrics,
-                        _certStore, _quarantine, _logger, _activityGate)
-                    : new GenericNodeRunner(node, _managedMqttClient, _pipeline, _logger)))
-                .ToList();
+            foreach (var node in snapshot)
+                newRunners.Add(CreateRunner(node, start.Connection, initialKnownMetrics));
 
-            foreach (var runner in newRunners)
-            {
-                _activityGate.EnsureActive();
-                await runner.StartAsync();
-                startedRunners.Add(runner);
-                _startProgress = new EmulationStartProgress(startedRunners.Count, totalNodes);
-                StateChanged?.Invoke();
-            }
+            await StartRunnersAsync(newRunners, startedRunners, totalNodes);
 
-            // Final recheck after all runners started: if revocation raced the last
-            // runner start, roll back everything rather than committing a half-live state.
-            _activityGate.EnsureActive();
+            EnsureStartStillCurrent(start.ConnectionId, start.SelectionRevision);
 
-            _runners = newRunners;
-            _publishCycles = 0;
-            _loopStartTimestamp = Stopwatch.GetTimestamp();
-            _cts = _activityGate.RevocationToken.CanBeCanceled
-                ? CancellationTokenSource.CreateLinkedTokenSource(_activityGate.RevocationToken)
-                : new CancellationTokenSource();
-            await TickSafelyAsync();
-            _publishLoop = RunPublishLoop(intervalMs, _cts.Token);
+            if (!TryCommitStart(start.Generation, newRunners, out var cts))
+                throw StartInvalidated();
+
+            committedCts = cts;
+
+            await FinishStartAsync(start, cts, intervalMs);
         }
         catch (Exception)
         {
             await RollbackStartAsync(startedRunners);
+            RollbackCommittedStart(committedCts);
+            PreserveRestartableRunners(newRunners, start.CacheGeneration);
             throw;
         }
 
@@ -220,48 +259,73 @@ public class EmulationService : IEmulationService
         StateChanged?.Invoke();
     }
 
-    private async Task RollbackStartAsync(List<INodeRunner> startedRunners)
-    {
-        foreach (var started in startedRunners)
-        {
-            try { await started.StopAsync(); }
-            catch (Exception stopEx)
-            {
-                _logger.LogWarning(stopEx,
-                    "Failed to stop runner {NodeId} during StartAsync rollback",
-                    started.NodeId);
-            }
-        }
-
-        _startProgress = null;
-        try { StateChanged?.Invoke(); }
-        catch (Exception notifyEx) { _logger.LogWarning(notifyEx, "StateChanged handler failed during startup rollback"); }
-    }
-
     public async Task StopAsync()
     {
         if (_disposed) return;
-        await _stopSemaphore.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        await _lifecycleSemaphore.WaitAsync(CancellationToken.None).ConfigureAwait(false);
         try
         {
-            var wasRunning = IsRunning;
-            await StopPublishLoop();
-
-            var runners = _runners;
-            if (runners.Count > 0)
-            {
-                await Task.WhenAll(runners.Select(r => r.StopAsync()));
-                _runners = [];
-            }
-
-            _metrics.ClearEmulatorHealth();
-
-            if (wasRunning || runners.Count > 0)
-                StateChanged?.Invoke();
+            await StopCoreAsync();
         }
         finally
         {
-            _stopSemaphore.Release();
+            _lifecycleSemaphore.Release();
+        }
+    }
+
+    // Caller holds _lifecycleSemaphore.
+    private async Task StopCoreAsync()
+    {
+        // Read before the awaits. If anything invalidates the reuse cache while the
+        // runners are stopping, their late re-add is dropped instead of resurrecting them.
+        var cacheGeneration = _restartableRunners.Generation;
+        var wasRunning = IsRunning;
+        await StopPublishLoop();
+
+        var runners = _runners;
+        Exception? stopFailure = null;
+        if (runners.Count > 0)
+        {
+            // Every runner is stopped before the failure is reported: one broken stop must
+            // not hide a sibling's clean stop, because a clean stop is what keeps that
+            // node's bdSeq continuous and its cache entry reusable. Only a runner that
+            // stopped uncleanly reports CanRestart=false, so the cache drops just that one.
+            var failures = await Task.WhenAll(runners.Select(StopRunnerAsync));
+            stopFailure = failures.FirstOrDefault(f => f is not null);
+
+            foreach (var runner in runners)
+            {
+                if (runner is SparkplugNodeRunner sparkplugRunner)
+                    _restartableRunners.Add(sparkplugRunner, cacheGeneration);
+            }
+
+            _runners = [];
+        }
+
+        _metrics.ClearEmulatorHealth();
+
+        if (!_activityGate.IsActive)
+            _restartableRunners.Clear();
+
+        if (wasRunning || runners.Count > 0)
+            StateChanged?.Invoke();
+
+        if (stopFailure is not null)
+            ExceptionDispatchInfo.Capture(stopFailure).Throw();
+    }
+
+    // Captured rather than awaited directly so one failing stop cannot replace or hide the
+    // other runners' outcome. The runner already logs its own failure.
+    private static async Task<Exception?> StopRunnerAsync(INodeRunner runner)
+    {
+        try
+        {
+            await runner.StopAsync();
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return ex;
         }
     }
 
@@ -337,75 +401,23 @@ public class EmulationService : IEmulationService
             throw new InvalidOperationException("Emulator configuration is locked while the emulator is running.");
     }
 
-    // ConfigureAwait(false) throughout this chain: Dispose blocks on _publishLoop with
-    // GetAwaiter().GetResult(), so on MAUI (which has a real SynchronizationContext) a
-    // captured context here would deadlock against the thread doing the disposing.
-    private async Task RunPublishLoop(int rateMs, CancellationToken ct)
-    {
-        var lastTickDuration = TimeSpan.Zero;
-        while (!ct.IsCancellationRequested)
-        {
-            if (!_activityGate.IsActive) break;
-            var remaining = TimeSpan.FromMilliseconds(rateMs) - lastTickDuration;
-            if (remaining > TimeSpan.Zero)
-            {
-                try { await Task.Delay(remaining, ct).ConfigureAwait(false); }
-                catch (OperationCanceledException) { break; }
-            }
-
-            if (ct.IsCancellationRequested) break;
-
-            var start = Stopwatch.GetTimestamp();
-            await TickSafelyAsync().ConfigureAwait(false);
-            lastTickDuration = Stopwatch.GetElapsedTime(start);
-        }
-    }
-
-    private async Task TickSafelyAsync()
-    {
-        try
-        {
-            Interlocked.Increment(ref _publishCycles);
-            var tSeconds = Stopwatch.GetElapsedTime(_loopStartTimestamp).TotalSeconds;
-            var runners = _runners;
-            var publishersOnline = runners.Count(r => r is SparkplugNodeRunner && r.Status == NodeRuntimeStatus.Connected);
-            var nodesInError = runners.Count(r => r.Status == NodeRuntimeStatus.Error);
-            var health = _healthMetrics.BuildSnapshot(publishersOnline, Interlocked.Read(ref _publishCycles));
-
-            _metrics.UpdateEmulatorHealth(publishersOnline, Interlocked.Read(ref _publishCycles), nodesInError);
-
-            await Task.WhenAll(runners.Select(r => r.PublishTickAsync(tSeconds, health))).ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error during emulator publish tick");
-        }
-    }
-
-    private async Task StopPublishLoop()
-    {
-        if (_cts == null) return;
-        await _cts.CancelAsync();
-        if (_publishLoop != null)
-        {
-            try { await _publishLoop.ConfigureAwait(false); }
-            catch (OperationCanceledException) { /* expected */ }
-        }
-
-        _cts.Dispose();
-        _cts = null;
-        _publishLoop = null;
-    }
-
     private void OnEmulatorsChanged(Guid connectionId)
     {
         if (connectionId != _connectionId) return;
+        // Reuse is validated per node against the live config at checkout, so a settings
+        // change only needs to repaint; clearing here would drop runners for untouched nodes.
         StateChanged?.Invoke();
     }
 
     private async Task OnMainClientDisconnected(MqttClientDisconnectedEventArgs args)
     {
-        if (!IsRunning) return;
+        // Invalidate before anything else: a start that is still connecting fails its
+        // commit fence instead of leaving emulation live on a link that already dropped.
+        // Runners keep their cache entries — they own their own sessions, and reuse is
+        // what keeps bdSeq continuous across a restart.
+        var wasRunning = InvalidateGeneration();
+        if (!wasRunning) return;
+
         _logger.LogInformation("Main MQTT client disconnected — stopping emulation");
         await StopAsync();
     }
@@ -415,13 +427,16 @@ public class EmulationService : IEmulationService
         if (_disposed) return;
         if (disposing)
         {
+            // Stamp the fence and cancel in one step so a commit cannot land between the
+            // invalidation and the cancellation and survive a dispose.
+            CancelAndInvalidate();
+            _restartableRunners.Clear();
             _emulatorSettings.EmulatorsChanged -= OnEmulatorsChanged;
             _managedMqttClient.DisconnectedAsync -= OnMainClientDisconnected;
-            _cts?.Cancel();
             if (_publishLoop != null)
             {
-                // The token was cancelled just above, so cancellation is the expected
-                // outcome here, not a failure. Anything else propagates.
+                // The token was cancelled in CancelAndInvalidate above, so cancellation is
+                // the expected outcome here, not a failure. Anything else propagates.
                 try { _publishLoop.GetAwaiter().GetResult(); }
                 catch (OperationCanceledException) { /* expected: we cancelled it */ }
                 catch (AggregateException ex) when (ex.InnerExceptions.All(e => e is OperationCanceledException)) { /* same, wrapped */ }

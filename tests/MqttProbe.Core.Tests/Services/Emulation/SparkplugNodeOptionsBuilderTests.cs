@@ -61,34 +61,17 @@ public class SparkplugNodeOptionsBuilderTests
         id1.Should().NotBe(id2);
     }
 
-    [Test]
-    public void Build_DefaultReconnectDelay_Uses5Seconds()
-    {
-        var options = SparkplugNodeOptionsBuilder.Build(TcpConnection(), Node());
-
-        options.ReconnectInterval.Should().Be(TimeSpan.FromSeconds(5));
-    }
-
-    [Test]
-    public void Build_CustomReconnectDelay_UsesConfiguredValue()
+    [TestCase(0)]
+    [TestCase(5)]
+    [TestCase(12)]
+    public void Build_ReconnectInterval_IsInfiniteForEverySession(int reconnectDelay)
     {
         var conn = TcpConnection();
-        conn.ReconnectDelay = 12;
+        conn.ReconnectDelay = reconnectDelay;
 
         var options = SparkplugNodeOptionsBuilder.Build(conn, Node());
 
-        options.ReconnectInterval.Should().Be(TimeSpan.FromSeconds(12));
-    }
-
-    [Test]
-    public void Build_ZeroReconnectDelay_FallsBackTo5Seconds()
-    {
-        var conn = TcpConnection();
-        conn.ReconnectDelay = 0;
-
-        var options = SparkplugNodeOptionsBuilder.Build(conn, Node());
-
-        options.ReconnectInterval.Should().Be(TimeSpan.FromSeconds(5));
+        options.ReconnectInterval.Should().Be(Timeout.InfiniteTimeSpan);
     }
 
     [Test]

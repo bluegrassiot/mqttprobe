@@ -212,9 +212,8 @@ public class EmulationServiceActivityGateTests
         await service.AddNodeAsync(new EmulatorNodeConfig { Type = EmulatorNodeType.SparkplugB, NodeId = "Node-1" });
         await service.StartAsync();
 
-        capturedOptions.Should().NotBeNull();
-        capturedOptions!.CancellationToken.Should().NotBeNull();
-        var sessionToken = capturedOptions.CancellationToken!.Value;
+        var sessionToken = capturedOptions?.CancellationToken
+            ?? throw new AssertionException("Expected Sparkplug start options to include a session token.");
         sessionToken.CanBeCanceled.Should().BeTrue();
         sessionToken.IsCancellationRequested.Should().BeFalse();
 

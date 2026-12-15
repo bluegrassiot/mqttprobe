@@ -727,8 +727,8 @@ public class SparkplugNodeRunnerTests
 
         var runner = Runner(NodeConfig(), TcpConnection());
         await runner.StartAsync();
-        options.Should().NotBeNull();
-        var sessionToken = options!.CancellationToken!.Value;
+        var sessionToken = options?.CancellationToken
+            ?? throw new AssertionException("Expected Sparkplug start options to include a session token.");
         sessionToken.IsCancellationRequested.Should().BeFalse();
 
         await runner.StopAsync();

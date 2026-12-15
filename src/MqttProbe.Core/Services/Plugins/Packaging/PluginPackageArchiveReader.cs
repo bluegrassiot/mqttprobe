@@ -29,14 +29,15 @@ internal sealed class PluginPackageArchiveReader(
         string extractPath,
         CancellationToken ct)
     {
-        long? copied;
+        await using var archiveFile = new FileStream(
+            archivePath,
+            FileMode.Create,
+            FileAccess.ReadWrite,
+            FileShare.None,
+            bufferSize: 81920,
+            FileOptions.Asynchronous);
 
-        await using (var archiveFile = File.Create(archivePath))
-        {
-            copied = await CopyWithLimitAsync(package, archiveFile, limits.MaxCompressedBytes, ct);
-        }
-
-        if (copied is null)
+        if (await CopyWithLimitAsync(package, archiveFile, limits.MaxCompressedBytes, ct) is null)
         {
             return Failure(
                 archivePath,
@@ -44,7 +45,28 @@ internal sealed class PluginPackageArchiveReader(
                 $"Package exceeds the maximum upload size of {limits.MaxCompressedBytes} bytes.");
         }
 
-        await using var archive = await ZipFile.OpenReadAsync(archivePath, ct);
+        await archiveFile.FlushAsync(ct);
+        archiveFile.Position = 0;
+
+        using var archive = new ZipArchive(archiveFile, ZipArchiveMode.Read, leaveOpen: true);
+
+        var metadataResult = PluginArchiveCentralDirectory.ValidateStoredEntryMetadata(
+            archiveFile, archive, limits.MaxEntries, ct);
+
+        if (!metadataResult.IsValid)
+        {
+            return Failure(archivePath, extractPath, metadataResult.Error!);
+        }
+
+        return await ReadOpenedArchiveAsync(archive, archivePath, extractPath, ct);
+    }
+
+    private async Task<PluginPackageArchiveReadResult> ReadOpenedArchiveAsync(
+        ZipArchive archive,
+        string archivePath,
+        string extractPath,
+        CancellationToken ct)
+    {
         var manifestEntry = archive.GetEntry(PluginManifestValidator.FileName);
 
         if (manifestEntry is null)

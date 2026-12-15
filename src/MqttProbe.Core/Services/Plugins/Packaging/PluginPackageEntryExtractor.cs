@@ -36,8 +36,8 @@ internal static class PluginPackageEntryExtractor
             written += read;
         }
 
-        // ZipArchive does not verify entry CRCs, and newer runtimes truncate Stored
-        // entries at the declared length, so a falsified length surfaces here.
+        // ZipArchive does not verify entry CRCs. Stored metadata is checked before
+        // extraction, so a mismatch here means the extracted bytes disagree with it.
         if (written != declaredLength || crc.GetCurrentHashAsUInt32() != declaredCrc32)
         {
             throw new PluginPackageIntegrityException(

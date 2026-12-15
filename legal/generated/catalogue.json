@@ -272,9 +272,9 @@
       "applicability": "runtime"
     },
     {
-      "id": "nuget:microsoft.aspnetcore.authentication.openidconnect@10.0.15",
+      "id": "nuget:microsoft.aspnetcore.authentication.openidconnect@10.0.16",
       "name": "Microsoft.AspNetCore.Authentication.OpenIdConnect",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "sourceUrl": "https://asp.net/",
@@ -285,9 +285,9 @@
       "applicability": "runtime"
     },
     {
-      "id": "nuget:microsoft.aspnetcore.authorization@10.0.15",
+      "id": "nuget:microsoft.aspnetcore.authorization@10.0.16",
       "name": "Microsoft.AspNetCore.Authorization",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "sourceUrl": "https://asp.net/",
@@ -298,9 +298,9 @@
       "applicability": "runtime"
     },
     {
-      "id": "nuget:microsoft.aspnetcore.components.analyzers@10.0.15",
+      "id": "nuget:microsoft.aspnetcore.components.analyzers@10.0.16",
       "name": "Microsoft.AspNetCore.Components.Analyzers",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "sourceUrl": "https://asp.net/",
@@ -311,9 +311,9 @@
       "applicability": "build"
     },
     {
-      "id": "nuget:microsoft.aspnetcore.components.authorization@10.0.15",
+      "id": "nuget:microsoft.aspnetcore.components.authorization@10.0.16",
       "name": "Microsoft.AspNetCore.Components.Authorization",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "sourceUrl": "https://asp.net/",
@@ -324,9 +324,9 @@
       "applicability": "runtime"
     },
     {
-      "id": "nuget:microsoft.aspnetcore.components.forms@10.0.15",
+      "id": "nuget:microsoft.aspnetcore.components.forms@10.0.16",
       "name": "Microsoft.AspNetCore.Components.Forms",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "sourceUrl": "https://asp.net/",
@@ -337,9 +337,9 @@
       "applicability": "runtime"
     },
     {
-      "id": "nuget:microsoft.aspnetcore.components.web@10.0.15",
+      "id": "nuget:microsoft.aspnetcore.components.web@10.0.16",
       "name": "Microsoft.AspNetCore.Components.Web",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "sourceUrl": "https://asp.net/",
@@ -377,9 +377,9 @@
       "applicability": "runtime"
     },
     {
-      "id": "nuget:microsoft.aspnetcore.components.webview@10.0.15",
+      "id": "nuget:microsoft.aspnetcore.components.webview@10.0.16",
       "name": "Microsoft.AspNetCore.Components.WebView",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "sourceUrl": "https://asp.net/",
@@ -390,9 +390,9 @@
       "applicability": "runtime"
     },
     {
-      "id": "nuget:microsoft.aspnetcore.components@10.0.15",
+      "id": "nuget:microsoft.aspnetcore.components@10.0.16",
       "name": "Microsoft.AspNetCore.Components",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "sourceUrl": "https://asp.net/",
@@ -403,9 +403,9 @@
       "applicability": "runtime"
     },
     {
-      "id": "nuget:microsoft.aspnetcore.metadata@10.0.15",
+      "id": "nuget:microsoft.aspnetcore.metadata@10.0.16",
       "name": "Microsoft.AspNetCore.Metadata",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "sourceUrl": "https://asp.net/",
@@ -416,79 +416,79 @@
       "applicability": "runtime"
     },
     {
-      "id": "nuget:microsoft.bcl.cryptography@10.0.2",
+      "id": "nuget:microsoft.bcl.cryptography@10.0.16",
       "name": "Microsoft.Bcl.Cryptography",
-      "version": "10.0.2",
+      "version": "10.0.16",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "sourceUrl": "https://dot.net/",
       "documentIds": [
-        "ade4999f04711c7f8df29759ad4a521f23c64082c6debec5c6773705a69d4a77",
-        "ec3eb57c0496cebafb5c3d030a709b31fdc057dfa819da2fc6692df4c4d39174"
+        "5ed09a1ca2a44d77d205c5d0a07dced30ca4fb95bd1874760ba646e8c3c7daff",
+        "ade4999f04711c7f8df29759ad4a521f23c64082c6debec5c6773705a69d4a77"
       ],
       "applicability": "runtime"
     },
     {
-      "id": "nuget:microsoft.extensions.configuration.abstractions@11.0.0",
+      "id": "nuget:microsoft.extensions.configuration.abstractions@11.0.1",
       "name": "Microsoft.Extensions.Configuration.Abstractions",
-      "version": "11.0.0",
+      "version": "11.0.1",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "sourceUrl": "https://dot.net/",
       "documentIds": [
-        "4790bb15f0edd1b105aecb05174fc6c589d4d9fad0c50616ef5f7dc365f1c8a6",
+        "63602f4e12a4521c80c921faf58bd2abaabb376a5895dfe87857d4547c1c1179",
         "ade4999f04711c7f8df29759ad4a521f23c64082c6debec5c6773705a69d4a77"
       ],
       "applicability": "runtime"
     },
     {
-      "id": "nuget:microsoft.extensions.configuration.binder@10.0.15",
+      "id": "nuget:microsoft.extensions.configuration.binder@10.0.16",
       "name": "Microsoft.Extensions.Configuration.Binder",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "sourceUrl": "https://dot.net/",
       "documentIds": [
-        "ade4999f04711c7f8df29759ad4a521f23c64082c6debec5c6773705a69d4a77",
-        "ec3eb57c0496cebafb5c3d030a709b31fdc057dfa819da2fc6692df4c4d39174"
+        "5ed09a1ca2a44d77d205c5d0a07dced30ca4fb95bd1874760ba646e8c3c7daff",
+        "ade4999f04711c7f8df29759ad4a521f23c64082c6debec5c6773705a69d4a77"
       ],
       "applicability": "runtime"
     },
     {
-      "id": "nuget:microsoft.extensions.configuration.fileextensions@11.0.0",
+      "id": "nuget:microsoft.extensions.configuration.fileextensions@11.0.1",
       "name": "Microsoft.Extensions.Configuration.FileExtensions",
-      "version": "11.0.0",
+      "version": "11.0.1",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "sourceUrl": "https://dot.net/",
       "documentIds": [
-        "4790bb15f0edd1b105aecb05174fc6c589d4d9fad0c50616ef5f7dc365f1c8a6",
+        "63602f4e12a4521c80c921faf58bd2abaabb376a5895dfe87857d4547c1c1179",
         "ade4999f04711c7f8df29759ad4a521f23c64082c6debec5c6773705a69d4a77"
       ],
       "applicability": "runtime"
     },
     {
-      "id": "nuget:microsoft.extensions.configuration.json@11.0.0",
+      "id": "nuget:microsoft.extensions.configuration.json@11.0.1",
       "name": "Microsoft.Extensions.Configuration.Json",
-      "version": "11.0.0",
+      "version": "11.0.1",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "sourceUrl": "https://dot.net/",
       "documentIds": [
-        "4790bb15f0edd1b105aecb05174fc6c589d4d9fad0c50616ef5f7dc365f1c8a6",
+        "63602f4e12a4521c80c921faf58bd2abaabb376a5895dfe87857d4547c1c1179",
         "ade4999f04711c7f8df29759ad4a521f23c64082c6debec5c6773705a69d4a77"
       ],
       "applicability": "runtime"
     },
     {
-      "id": "nuget:microsoft.extensions.configuration@11.0.0",
+      "id": "nuget:microsoft.extensions.configuration@11.0.1",
       "name": "Microsoft.Extensions.Configuration",
-      "version": "11.0.0",
+      "version": "11.0.1",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "sourceUrl": "https://dot.net/",
       "documentIds": [
-        "4790bb15f0edd1b105aecb05174fc6c589d4d9fad0c50616ef5f7dc365f1c8a6",
+        "63602f4e12a4521c80c921faf58bd2abaabb376a5895dfe87857d4547c1c1179",
         "ade4999f04711c7f8df29759ad4a521f23c64082c6debec5c6773705a69d4a77"
       ],
       "applicability": "runtime"
@@ -520,40 +520,40 @@
       "applicability": "runtime"
     },
     {
-      "id": "nuget:microsoft.extensions.diagnostics.abstractions@10.0.15",
+      "id": "nuget:microsoft.extensions.diagnostics.abstractions@10.0.16",
       "name": "Microsoft.Extensions.Diagnostics.Abstractions",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "sourceUrl": "https://dot.net/",
       "documentIds": [
-        "ade4999f04711c7f8df29759ad4a521f23c64082c6debec5c6773705a69d4a77",
-        "ec3eb57c0496cebafb5c3d030a709b31fdc057dfa819da2fc6692df4c4d39174"
+        "5ed09a1ca2a44d77d205c5d0a07dced30ca4fb95bd1874760ba646e8c3c7daff",
+        "ade4999f04711c7f8df29759ad4a521f23c64082c6debec5c6773705a69d4a77"
       ],
       "applicability": "runtime"
     },
     {
-      "id": "nuget:microsoft.extensions.diagnostics@10.0.15",
+      "id": "nuget:microsoft.extensions.diagnostics@10.0.16",
       "name": "Microsoft.Extensions.Diagnostics",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "sourceUrl": "https://dot.net/",
       "documentIds": [
-        "ade4999f04711c7f8df29759ad4a521f23c64082c6debec5c6773705a69d4a77",
-        "ec3eb57c0496cebafb5c3d030a709b31fdc057dfa819da2fc6692df4c4d39174"
+        "5ed09a1ca2a44d77d205c5d0a07dced30ca4fb95bd1874760ba646e8c3c7daff",
+        "ade4999f04711c7f8df29759ad4a521f23c64082c6debec5c6773705a69d4a77"
       ],
       "applicability": "runtime"
     },
     {
-      "id": "nuget:microsoft.extensions.fileproviders.abstractions@11.0.0",
+      "id": "nuget:microsoft.extensions.fileproviders.abstractions@11.0.1",
       "name": "Microsoft.Extensions.FileProviders.Abstractions",
-      "version": "11.0.0",
+      "version": "11.0.1",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "sourceUrl": "https://dot.net/",
       "documentIds": [
-        "4790bb15f0edd1b105aecb05174fc6c589d4d9fad0c50616ef5f7dc365f1c8a6",
+        "63602f4e12a4521c80c921faf58bd2abaabb376a5895dfe87857d4547c1c1179",
         "ade4999f04711c7f8df29759ad4a521f23c64082c6debec5c6773705a69d4a77"
       ],
       "applicability": "runtime"
@@ -572,15 +572,15 @@
       "applicability": "runtime"
     },
     {
-      "id": "nuget:microsoft.extensions.fileproviders.composite@10.0.15",
+      "id": "nuget:microsoft.extensions.fileproviders.composite@10.0.16",
       "name": "Microsoft.Extensions.FileProviders.Composite",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "sourceUrl": "https://dot.net/",
       "documentIds": [
-        "ade4999f04711c7f8df29759ad4a521f23c64082c6debec5c6773705a69d4a77",
-        "ec3eb57c0496cebafb5c3d030a709b31fdc057dfa819da2fc6692df4c4d39174"
+        "5ed09a1ca2a44d77d205c5d0a07dced30ca4fb95bd1874760ba646e8c3c7daff",
+        "ade4999f04711c7f8df29759ad4a521f23c64082c6debec5c6773705a69d4a77"
       ],
       "applicability": "runtime"
     },
@@ -597,9 +597,9 @@
       "applicability": "runtime"
     },
     {
-      "id": "nuget:microsoft.extensions.fileproviders.embedded@10.0.15",
+      "id": "nuget:microsoft.extensions.fileproviders.embedded@10.0.16",
       "name": "Microsoft.Extensions.FileProviders.Embedded",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "sourceUrl": "https://asp.net/",
@@ -609,27 +609,27 @@
       "applicability": "runtime"
     },
     {
-      "id": "nuget:microsoft.extensions.fileproviders.physical@11.0.0",
+      "id": "nuget:microsoft.extensions.fileproviders.physical@11.0.1",
       "name": "Microsoft.Extensions.FileProviders.Physical",
-      "version": "11.0.0",
+      "version": "11.0.1",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "sourceUrl": "https://dot.net/",
       "documentIds": [
-        "4790bb15f0edd1b105aecb05174fc6c589d4d9fad0c50616ef5f7dc365f1c8a6",
+        "63602f4e12a4521c80c921faf58bd2abaabb376a5895dfe87857d4547c1c1179",
         "ade4999f04711c7f8df29759ad4a521f23c64082c6debec5c6773705a69d4a77"
       ],
       "applicability": "runtime"
     },
     {
-      "id": "nuget:microsoft.extensions.filesystemglobbing@11.0.0",
+      "id": "nuget:microsoft.extensions.filesystemglobbing@11.0.1",
       "name": "Microsoft.Extensions.FileSystemGlobbing",
-      "version": "11.0.0",
+      "version": "11.0.1",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "sourceUrl": "https://dot.net/",
       "documentIds": [
-        "4790bb15f0edd1b105aecb05174fc6c589d4d9fad0c50616ef5f7dc365f1c8a6",
+        "63602f4e12a4521c80c921faf58bd2abaabb376a5895dfe87857d4547c1c1179",
         "ade4999f04711c7f8df29759ad4a521f23c64082c6debec5c6773705a69d4a77"
       ],
       "applicability": "runtime"
@@ -741,15 +741,15 @@
       "applicability": "runtime"
     },
     {
-      "id": "nuget:microsoft.extensions.options.configurationextensions@10.0.15",
+      "id": "nuget:microsoft.extensions.options.configurationextensions@10.0.16",
       "name": "Microsoft.Extensions.Options.ConfigurationExtensions",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "sourceUrl": "https://dot.net/",
       "documentIds": [
-        "ade4999f04711c7f8df29759ad4a521f23c64082c6debec5c6773705a69d4a77",
-        "ec3eb57c0496cebafb5c3d030a709b31fdc057dfa819da2fc6692df4c4d39174"
+        "5ed09a1ca2a44d77d205c5d0a07dced30ca4fb95bd1874760ba646e8c3c7daff",
+        "ade4999f04711c7f8df29759ad4a521f23c64082c6debec5c6773705a69d4a77"
       ],
       "applicability": "runtime"
     },
@@ -780,9 +780,22 @@
       "applicability": "runtime"
     },
     {
-      "id": "nuget:microsoft.extensions.validation@10.0.15",
+      "id": "nuget:microsoft.extensions.primitives@11.0.1",
+      "name": "Microsoft.Extensions.Primitives",
+      "version": "11.0.1",
+      "license": "MIT",
+      "copyright": "© Microsoft Corporation. All rights reserved.",
+      "sourceUrl": "https://dot.net/",
+      "documentIds": [
+        "63602f4e12a4521c80c921faf58bd2abaabb376a5895dfe87857d4547c1c1179",
+        "ade4999f04711c7f8df29759ad4a521f23c64082c6debec5c6773705a69d4a77"
+      ],
+      "applicability": "runtime"
+    },
+    {
+      "id": "nuget:microsoft.extensions.validation@10.0.16",
       "name": "Microsoft.Extensions.Validation",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "sourceUrl": "https://asp.net/",
@@ -891,9 +904,9 @@
       "applicability": "runtime"
     },
     {
-      "id": "nuget:microsoft.jsinterop@10.0.15",
+      "id": "nuget:microsoft.jsinterop@10.0.16",
       "name": "Microsoft.JSInterop",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "sourceUrl": "https://asp.net/",
@@ -1419,14 +1432,14 @@
       "applicability": "runtime"
     },
     {
-      "id": "nuget:system.formats.cbor@11.0.0",
+      "id": "nuget:system.formats.cbor@11.0.1",
       "name": "System.Formats.Cbor",
-      "version": "11.0.0",
+      "version": "11.0.1",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "sourceUrl": "https://dot.net/",
       "documentIds": [
-        "4790bb15f0edd1b105aecb05174fc6c589d4d9fad0c50616ef5f7dc365f1c8a6",
+        "63602f4e12a4521c80c921faf58bd2abaabb376a5895dfe87857d4547c1c1179",
         "ade4999f04711c7f8df29759ad4a521f23c64082c6debec5c6773705a69d4a77"
       ],
       "applicability": "runtime"
@@ -1444,14 +1457,27 @@
       "applicability": "runtime"
     },
     {
-      "id": "nuget:system.io.pipelines@11.0.0",
-      "name": "System.IO.Pipelines",
+      "id": "nuget:system.io.hashing@11.0.0",
+      "name": "System.IO.Hashing",
       "version": "11.0.0",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "sourceUrl": "https://dot.net/",
       "documentIds": [
         "4790bb15f0edd1b105aecb05174fc6c589d4d9fad0c50616ef5f7dc365f1c8a6",
+        "ade4999f04711c7f8df29759ad4a521f23c64082c6debec5c6773705a69d4a77"
+      ],
+      "applicability": "runtime"
+    },
+    {
+      "id": "nuget:system.io.pipelines@11.0.1",
+      "name": "System.IO.Pipelines",
+      "version": "11.0.1",
+      "license": "MIT",
+      "copyright": "© Microsoft Corporation. All rights reserved.",
+      "sourceUrl": "https://dot.net/",
+      "documentIds": [
+        "63602f4e12a4521c80c921faf58bd2abaabb376a5895dfe87857d4547c1c1179",
         "ade4999f04711c7f8df29759ad4a521f23c64082c6debec5c6773705a69d4a77"
       ],
       "applicability": "runtime"
@@ -1510,27 +1536,27 @@
       "applicability": "runtime"
     },
     {
-      "id": "nuget:system.text.encodings.web@11.0.0",
+      "id": "nuget:system.text.encodings.web@11.0.1",
       "name": "System.Text.Encodings.Web",
-      "version": "11.0.0",
+      "version": "11.0.1",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "sourceUrl": "https://dot.net/",
       "documentIds": [
-        "4790bb15f0edd1b105aecb05174fc6c589d4d9fad0c50616ef5f7dc365f1c8a6",
+        "63602f4e12a4521c80c921faf58bd2abaabb376a5895dfe87857d4547c1c1179",
         "ade4999f04711c7f8df29759ad4a521f23c64082c6debec5c6773705a69d4a77"
       ],
       "applicability": "runtime"
     },
     {
-      "id": "nuget:system.text.json@11.0.0",
+      "id": "nuget:system.text.json@11.0.1",
       "name": "System.Text.Json",
-      "version": "11.0.0",
+      "version": "11.0.1",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "sourceUrl": "https://dot.net/",
       "documentIds": [
-        "4790bb15f0edd1b105aecb05174fc6c589d4d9fad0c50616ef5f7dc365f1c8a6",
+        "63602f4e12a4521c80c921faf58bd2abaabb376a5895dfe87857d4547c1c1179",
         "ade4999f04711c7f8df29759ad4a521f23c64082c6debec5c6773705a69d4a77"
       ],
       "applicability": "runtime"
@@ -3053,7 +3079,7 @@
     },
     {
       "id": "4790bb15f0edd1b105aecb05174fc6c589d4d9fad0c50616ef5f7dc365f1c8a6",
-      "title": "Microsoft.Extensions.Configuration package licence (THIRD-PARTY-NOTICES.TXT)",
+      "title": "Microsoft.Extensions.DependencyInjection package licence (THIRD-PARTY-NOTICES.TXT)",
       "file": "4790bb15f0edd1b105aecb05174fc6c589d4d9fad0c50616ef5f7dc365f1c8a6.txt",
       "sha256": "4790bb15f0edd1b105aecb05174fc6c589d4d9fad0c50616ef5f7dc365f1c8a6",
       "sourceUrls": [
@@ -3113,6 +3139,26 @@
       "file": "5c3e9e836b4776453c7e38104ec20b4e0c701e0383e5fd20f02b38722b509d7d.txt",
       "sha256": "5c3e9e836b4776453c7e38104ec20b4e0c701e0383e5fd20f02b38722b509d7d",
       "sourceUrls": [],
+      "kind": "notice"
+    },
+    {
+      "id": "5ed09a1ca2a44d77d205c5d0a07dced30ca4fb95bd1874760ba646e8c3c7daff",
+      "title": "Microsoft.Bcl.Cryptography package licence (THIRD-PARTY-NOTICES.TXT)",
+      "file": "5ed09a1ca2a44d77d205c5d0a07dced30ca4fb95bd1874760ba646e8c3c7daff.txt",
+      "sha256": "5ed09a1ca2a44d77d205c5d0a07dced30ca4fb95bd1874760ba646e8c3c7daff",
+      "sourceUrls": [
+        "https://licenses.nuget.org/MIT"
+      ],
+      "kind": "notice"
+    },
+    {
+      "id": "63602f4e12a4521c80c921faf58bd2abaabb376a5895dfe87857d4547c1c1179",
+      "title": "Microsoft.Extensions.Configuration package licence (THIRD-PARTY-NOTICES.TXT)",
+      "file": "63602f4e12a4521c80c921faf58bd2abaabb376a5895dfe87857d4547c1c1179.txt",
+      "sha256": "63602f4e12a4521c80c921faf58bd2abaabb376a5895dfe87857d4547c1c1179",
+      "sourceUrls": [
+        "https://licenses.nuget.org/MIT"
+      ],
       "kind": "notice"
     },
     {

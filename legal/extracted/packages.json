@@ -204,7 +204,7 @@
     },
     {
       "id": "Microsoft.AspNetCore.Authentication.OpenIdConnect",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "metadata": {
         "license": "MIT",
         "licenseUrl": "https://licenses.nuget.org/MIT",
@@ -228,7 +228,7 @@
     },
     {
       "id": "Microsoft.AspNetCore.Authorization",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "metadata": {
         "license": "MIT",
         "licenseUrl": "https://licenses.nuget.org/MIT",
@@ -252,7 +252,7 @@
     },
     {
       "id": "Microsoft.AspNetCore.Components",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "metadata": {
         "license": "MIT",
         "licenseUrl": "https://licenses.nuget.org/MIT",
@@ -276,7 +276,7 @@
     },
     {
       "id": "Microsoft.AspNetCore.Components.Analyzers",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "metadata": {
         "license": "MIT",
         "licenseUrl": "https://licenses.nuget.org/MIT",
@@ -300,7 +300,7 @@
     },
     {
       "id": "Microsoft.AspNetCore.Components.Authorization",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "metadata": {
         "license": "MIT",
         "licenseUrl": "https://licenses.nuget.org/MIT",
@@ -324,7 +324,7 @@
     },
     {
       "id": "Microsoft.AspNetCore.Components.Forms",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "metadata": {
         "license": "MIT",
         "licenseUrl": "https://licenses.nuget.org/MIT",
@@ -348,7 +348,7 @@
     },
     {
       "id": "Microsoft.AspNetCore.Components.Web",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "metadata": {
         "license": "MIT",
         "licenseUrl": "https://licenses.nuget.org/MIT",
@@ -396,7 +396,7 @@
     },
     {
       "id": "Microsoft.AspNetCore.Components.WebView",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "metadata": {
         "license": "MIT",
         "licenseUrl": "https://licenses.nuget.org/MIT",
@@ -451,7 +451,7 @@
     },
     {
       "id": "Microsoft.AspNetCore.Metadata",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "metadata": {
         "license": "MIT",
         "licenseUrl": "https://licenses.nuget.org/MIT",
@@ -475,7 +475,7 @@
     },
     {
       "id": "Microsoft.Bcl.Cryptography",
-      "version": "10.0.2",
+      "version": "10.0.16",
       "metadata": {
         "license": "MIT",
         "licenseUrl": "https://licenses.nuget.org/MIT",
@@ -488,7 +488,7 @@
       "documents": [
         {
           "title": "Microsoft.Bcl.Cryptography package licence (THIRD-PARTY-NOTICES.TXT)",
-          "sha256": "c6926930d0181fa515076603e1305461b1bce5275a8b35337d75d2eef3acad4a",
+          "sha256": "5ed09a1ca2a44d77d205c5d0a07dced30ca4fb95bd1874760ba646e8c3c7daff",
           "source": "embedded",
           "sourcePath": "THIRD-PARTY-NOTICES.TXT",
           "sourceUrl": "https://licenses.nuget.org/MIT"
@@ -499,7 +499,7 @@
     },
     {
       "id": "Microsoft.Extensions.Configuration",
-      "version": "11.0.0",
+      "version": "11.0.1",
       "metadata": {
         "license": "MIT",
         "licenseUrl": "https://licenses.nuget.org/MIT",
@@ -512,7 +512,7 @@
       "documents": [
         {
           "title": "Microsoft.Extensions.Configuration package licence (THIRD-PARTY-NOTICES.TXT)",
-          "sha256": "4790bb15f0edd1b105aecb05174fc6c589d4d9fad0c50616ef5f7dc365f1c8a6",
+          "sha256": "63602f4e12a4521c80c921faf58bd2abaabb376a5895dfe87857d4547c1c1179",
           "source": "embedded",
           "sourcePath": "THIRD-PARTY-NOTICES.TXT",
           "sourceUrl": "https://licenses.nuget.org/MIT"
@@ -523,7 +523,7 @@
     },
     {
       "id": "Microsoft.Extensions.Configuration.Abstractions",
-      "version": "11.0.0",
+      "version": "11.0.1",
       "metadata": {
         "license": "MIT",
         "licenseUrl": "https://licenses.nuget.org/MIT",
@@ -536,7 +536,7 @@
       "documents": [
         {
           "title": "Microsoft.Extensions.Configuration.Abstractions package licence (THIRD-PARTY-NOTICES.TXT)",
-          "sha256": "4790bb15f0edd1b105aecb05174fc6c589d4d9fad0c50616ef5f7dc365f1c8a6",
+          "sha256": "63602f4e12a4521c80c921faf58bd2abaabb376a5895dfe87857d4547c1c1179",
           "source": "embedded",
           "sourcePath": "THIRD-PARTY-NOTICES.TXT",
           "sourceUrl": "https://licenses.nuget.org/MIT"
@@ -547,7 +547,7 @@
     },
     {
       "id": "Microsoft.Extensions.Configuration.Binder",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "metadata": {
         "license": "MIT",
         "licenseUrl": "https://licenses.nuget.org/MIT",
@@ -560,7 +560,7 @@
       "documents": [
         {
           "title": "Microsoft.Extensions.Configuration.Binder package licence (THIRD-PARTY-NOTICES.TXT)",
-          "sha256": "c6926930d0181fa515076603e1305461b1bce5275a8b35337d75d2eef3acad4a",
+          "sha256": "5ed09a1ca2a44d77d205c5d0a07dced30ca4fb95bd1874760ba646e8c3c7daff",
           "source": "embedded",
           "sourcePath": "THIRD-PARTY-NOTICES.TXT",
           "sourceUrl": "https://licenses.nuget.org/MIT"
@@ -571,7 +571,7 @@
     },
     {
       "id": "Microsoft.Extensions.Configuration.FileExtensions",
-      "version": "11.0.0",
+      "version": "11.0.1",
       "metadata": {
         "license": "MIT",
         "licenseUrl": "https://licenses.nuget.org/MIT",
@@ -584,7 +584,7 @@
       "documents": [
         {
           "title": "Microsoft.Extensions.Configuration.FileExtensions package licence (THIRD-PARTY-NOTICES.TXT)",
-          "sha256": "4790bb15f0edd1b105aecb05174fc6c589d4d9fad0c50616ef5f7dc365f1c8a6",
+          "sha256": "63602f4e12a4521c80c921faf58bd2abaabb376a5895dfe87857d4547c1c1179",
           "source": "embedded",
           "sourcePath": "THIRD-PARTY-NOTICES.TXT",
           "sourceUrl": "https://licenses.nuget.org/MIT"
@@ -595,7 +595,7 @@
     },
     {
       "id": "Microsoft.Extensions.Configuration.Json",
-      "version": "11.0.0",
+      "version": "11.0.1",
       "metadata": {
         "license": "MIT",
         "licenseUrl": "https://licenses.nuget.org/MIT",
@@ -608,7 +608,7 @@
       "documents": [
         {
           "title": "Microsoft.Extensions.Configuration.Json package licence (THIRD-PARTY-NOTICES.TXT)",
-          "sha256": "4790bb15f0edd1b105aecb05174fc6c589d4d9fad0c50616ef5f7dc365f1c8a6",
+          "sha256": "63602f4e12a4521c80c921faf58bd2abaabb376a5895dfe87857d4547c1c1179",
           "source": "embedded",
           "sourcePath": "THIRD-PARTY-NOTICES.TXT",
           "sourceUrl": "https://licenses.nuget.org/MIT"
@@ -667,7 +667,7 @@
     },
     {
       "id": "Microsoft.Extensions.Diagnostics",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "metadata": {
         "license": "MIT",
         "licenseUrl": "https://licenses.nuget.org/MIT",
@@ -680,7 +680,7 @@
       "documents": [
         {
           "title": "Microsoft.Extensions.Diagnostics package licence (THIRD-PARTY-NOTICES.TXT)",
-          "sha256": "c6926930d0181fa515076603e1305461b1bce5275a8b35337d75d2eef3acad4a",
+          "sha256": "5ed09a1ca2a44d77d205c5d0a07dced30ca4fb95bd1874760ba646e8c3c7daff",
           "source": "embedded",
           "sourcePath": "THIRD-PARTY-NOTICES.TXT",
           "sourceUrl": "https://licenses.nuget.org/MIT"
@@ -691,7 +691,7 @@
     },
     {
       "id": "Microsoft.Extensions.Diagnostics.Abstractions",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "metadata": {
         "license": "MIT",
         "licenseUrl": "https://licenses.nuget.org/MIT",
@@ -704,7 +704,7 @@
       "documents": [
         {
           "title": "Microsoft.Extensions.Diagnostics.Abstractions package licence (THIRD-PARTY-NOTICES.TXT)",
-          "sha256": "c6926930d0181fa515076603e1305461b1bce5275a8b35337d75d2eef3acad4a",
+          "sha256": "5ed09a1ca2a44d77d205c5d0a07dced30ca4fb95bd1874760ba646e8c3c7daff",
           "source": "embedded",
           "sourcePath": "THIRD-PARTY-NOTICES.TXT",
           "sourceUrl": "https://licenses.nuget.org/MIT"
@@ -715,7 +715,7 @@
     },
     {
       "id": "Microsoft.Extensions.FileProviders.Abstractions",
-      "version": "11.0.0",
+      "version": "11.0.1",
       "metadata": {
         "license": "MIT",
         "licenseUrl": "https://licenses.nuget.org/MIT",
@@ -728,7 +728,7 @@
       "documents": [
         {
           "title": "Microsoft.Extensions.FileProviders.Abstractions package licence (THIRD-PARTY-NOTICES.TXT)",
-          "sha256": "4790bb15f0edd1b105aecb05174fc6c589d4d9fad0c50616ef5f7dc365f1c8a6",
+          "sha256": "63602f4e12a4521c80c921faf58bd2abaabb376a5895dfe87857d4547c1c1179",
           "source": "embedded",
           "sourcePath": "THIRD-PARTY-NOTICES.TXT",
           "sourceUrl": "https://licenses.nuget.org/MIT"
@@ -763,7 +763,7 @@
     },
     {
       "id": "Microsoft.Extensions.FileProviders.Composite",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "metadata": {
         "license": "MIT",
         "licenseUrl": "https://licenses.nuget.org/MIT",
@@ -776,7 +776,7 @@
       "documents": [
         {
           "title": "Microsoft.Extensions.FileProviders.Composite package licence (THIRD-PARTY-NOTICES.TXT)",
-          "sha256": "c6926930d0181fa515076603e1305461b1bce5275a8b35337d75d2eef3acad4a",
+          "sha256": "5ed09a1ca2a44d77d205c5d0a07dced30ca4fb95bd1874760ba646e8c3c7daff",
           "source": "embedded",
           "sourcePath": "THIRD-PARTY-NOTICES.TXT",
           "sourceUrl": "https://licenses.nuget.org/MIT"
@@ -803,7 +803,7 @@
     },
     {
       "id": "Microsoft.Extensions.FileProviders.Embedded",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "metadata": {
         "license": "MIT",
         "licenseUrl": "https://licenses.nuget.org/MIT",
@@ -819,7 +819,7 @@
     },
     {
       "id": "Microsoft.Extensions.FileProviders.Physical",
-      "version": "11.0.0",
+      "version": "11.0.1",
       "metadata": {
         "license": "MIT",
         "licenseUrl": "https://licenses.nuget.org/MIT",
@@ -832,7 +832,7 @@
       "documents": [
         {
           "title": "Microsoft.Extensions.FileProviders.Physical package licence (THIRD-PARTY-NOTICES.TXT)",
-          "sha256": "4790bb15f0edd1b105aecb05174fc6c589d4d9fad0c50616ef5f7dc365f1c8a6",
+          "sha256": "63602f4e12a4521c80c921faf58bd2abaabb376a5895dfe87857d4547c1c1179",
           "source": "embedded",
           "sourcePath": "THIRD-PARTY-NOTICES.TXT",
           "sourceUrl": "https://licenses.nuget.org/MIT"
@@ -843,7 +843,7 @@
     },
     {
       "id": "Microsoft.Extensions.FileSystemGlobbing",
-      "version": "11.0.0",
+      "version": "11.0.1",
       "metadata": {
         "license": "MIT",
         "licenseUrl": "https://licenses.nuget.org/MIT",
@@ -856,7 +856,7 @@
       "documents": [
         {
           "title": "Microsoft.Extensions.FileSystemGlobbing package licence (THIRD-PARTY-NOTICES.TXT)",
-          "sha256": "4790bb15f0edd1b105aecb05174fc6c589d4d9fad0c50616ef5f7dc365f1c8a6",
+          "sha256": "63602f4e12a4521c80c921faf58bd2abaabb376a5895dfe87857d4547c1c1179",
           "source": "embedded",
           "sourcePath": "THIRD-PARTY-NOTICES.TXT",
           "sourceUrl": "https://licenses.nuget.org/MIT"
@@ -1097,7 +1097,7 @@
     },
     {
       "id": "Microsoft.Extensions.Options.ConfigurationExtensions",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "metadata": {
         "license": "MIT",
         "licenseUrl": "https://licenses.nuget.org/MIT",
@@ -1110,7 +1110,7 @@
       "documents": [
         {
           "title": "Microsoft.Extensions.Options.ConfigurationExtensions package licence (THIRD-PARTY-NOTICES.TXT)",
-          "sha256": "c6926930d0181fa515076603e1305461b1bce5275a8b35337d75d2eef3acad4a",
+          "sha256": "5ed09a1ca2a44d77d205c5d0a07dced30ca4fb95bd1874760ba646e8c3c7daff",
           "source": "embedded",
           "sourcePath": "THIRD-PARTY-NOTICES.TXT",
           "sourceUrl": "https://licenses.nuget.org/MIT"
@@ -1144,8 +1144,32 @@
       "payload": {}
     },
     {
+      "id": "Microsoft.Extensions.Primitives",
+      "version": "11.0.1",
+      "metadata": {
+        "license": "MIT",
+        "licenseUrl": "https://licenses.nuget.org/MIT",
+        "licenseInformationOrigin": 0,
+        "projectUrl": "https://dot.net/",
+        "copyright": "© Microsoft Corporation. All rights reserved.",
+        "authors": "Microsoft",
+        "validationErrors": []
+      },
+      "documents": [
+        {
+          "title": "Microsoft.Extensions.Primitives package licence (THIRD-PARTY-NOTICES.TXT)",
+          "sha256": "63602f4e12a4521c80c921faf58bd2abaabb376a5895dfe87857d4547c1c1179",
+          "source": "embedded",
+          "sourcePath": "THIRD-PARTY-NOTICES.TXT",
+          "sourceUrl": "https://licenses.nuget.org/MIT"
+        }
+      ],
+      "extractor": null,
+      "payload": {}
+    },
+    {
       "id": "Microsoft.Extensions.Validation",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "metadata": {
         "license": "MIT",
         "licenseUrl": "https://licenses.nuget.org/MIT",
@@ -1303,7 +1327,7 @@
     },
     {
       "id": "Microsoft.JSInterop",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "metadata": {
         "license": "MIT",
         "licenseUrl": "https://licenses.nuget.org/MIT",
@@ -2219,7 +2243,7 @@
     },
     {
       "id": "System.Formats.Cbor",
-      "version": "11.0.0",
+      "version": "11.0.1",
       "metadata": {
         "license": "MIT",
         "licenseUrl": "https://licenses.nuget.org/MIT",
@@ -2232,7 +2256,7 @@
       "documents": [
         {
           "title": "System.Formats.Cbor package licence (THIRD-PARTY-NOTICES.TXT)",
-          "sha256": "4790bb15f0edd1b105aecb05174fc6c589d4d9fad0c50616ef5f7dc365f1c8a6",
+          "sha256": "63602f4e12a4521c80c921faf58bd2abaabb376a5895dfe87857d4547c1c1179",
           "source": "embedded",
           "sourcePath": "THIRD-PARTY-NOTICES.TXT",
           "sourceUrl": "https://licenses.nuget.org/MIT"
@@ -2242,7 +2266,7 @@
       "payload": {}
     },
     {
-      "id": "System.IO.Pipelines",
+      "id": "System.IO.Hashing",
       "version": "11.0.0",
       "metadata": {
         "license": "MIT",
@@ -2255,8 +2279,32 @@
       },
       "documents": [
         {
-          "title": "System.IO.Pipelines package licence (THIRD-PARTY-NOTICES.TXT)",
+          "title": "System.IO.Hashing package licence (THIRD-PARTY-NOTICES.TXT)",
           "sha256": "4790bb15f0edd1b105aecb05174fc6c589d4d9fad0c50616ef5f7dc365f1c8a6",
+          "source": "embedded",
+          "sourcePath": "THIRD-PARTY-NOTICES.TXT",
+          "sourceUrl": "https://licenses.nuget.org/MIT"
+        }
+      ],
+      "extractor": null,
+      "payload": {}
+    },
+    {
+      "id": "System.IO.Pipelines",
+      "version": "11.0.1",
+      "metadata": {
+        "license": "MIT",
+        "licenseUrl": "https://licenses.nuget.org/MIT",
+        "licenseInformationOrigin": 0,
+        "projectUrl": "https://dot.net/",
+        "copyright": "© Microsoft Corporation. All rights reserved.",
+        "authors": "Microsoft",
+        "validationErrors": []
+      },
+      "documents": [
+        {
+          "title": "System.IO.Pipelines package licence (THIRD-PARTY-NOTICES.TXT)",
+          "sha256": "63602f4e12a4521c80c921faf58bd2abaabb376a5895dfe87857d4547c1c1179",
           "source": "embedded",
           "sourcePath": "THIRD-PARTY-NOTICES.TXT",
           "sourceUrl": "https://licenses.nuget.org/MIT"
@@ -2386,7 +2434,7 @@
     },
     {
       "id": "System.Text.Encodings.Web",
-      "version": "11.0.0",
+      "version": "11.0.1",
       "metadata": {
         "license": "MIT",
         "licenseUrl": "https://licenses.nuget.org/MIT",
@@ -2399,7 +2447,7 @@
       "documents": [
         {
           "title": "System.Text.Encodings.Web package licence (THIRD-PARTY-NOTICES.TXT)",
-          "sha256": "4790bb15f0edd1b105aecb05174fc6c589d4d9fad0c50616ef5f7dc365f1c8a6",
+          "sha256": "63602f4e12a4521c80c921faf58bd2abaabb376a5895dfe87857d4547c1c1179",
           "source": "embedded",
           "sourcePath": "THIRD-PARTY-NOTICES.TXT",
           "sourceUrl": "https://licenses.nuget.org/MIT"
@@ -2410,7 +2458,7 @@
     },
     {
       "id": "System.Text.Json",
-      "version": "11.0.0",
+      "version": "11.0.1",
       "metadata": {
         "license": "MIT",
         "licenseUrl": "https://licenses.nuget.org/MIT",
@@ -2423,7 +2471,7 @@
       "documents": [
         {
           "title": "System.Text.Json package licence (THIRD-PARTY-NOTICES.TXT)",
-          "sha256": "4790bb15f0edd1b105aecb05174fc6c589d4d9fad0c50616ef5f7dc365f1c8a6",
+          "sha256": "63602f4e12a4521c80c921faf58bd2abaabb376a5895dfe87857d4547c1c1179",
           "source": "embedded",
           "sourcePath": "THIRD-PARTY-NOTICES.TXT",
           "sourceUrl": "https://licenses.nuget.org/MIT"

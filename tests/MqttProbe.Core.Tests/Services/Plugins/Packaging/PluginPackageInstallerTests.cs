@@ -189,7 +189,7 @@ public class PluginPackageInstallerTests
     }
 
     [Test]
-    public async Task Aborts_Extraction_When_Real_Bytes_Exceed_The_Uncompressed_Limit_Despite_A_Falsified_Declared_Length()
+    public async Task Rejects_Inconsistent_Stored_Metadata_Before_Publishing()
     {
         var appInfo = Substitute.For<IAppInfoService>();
         appInfo.GetVersion().Returns("1.0.3");
@@ -201,22 +201,35 @@ public class PluginPackageInstallerTests
             config,
             appInfo,
             new PluginInstallSession(),
-            // MaxCompressedBytes is pinned too, so a future drop in its default
-            // can't make the compressed cap trip first and pass this test for the wrong reason.
             new PluginArchiveLimits { MaxUncompressedBytes = 1_000, MaxCompressedBytes = 33_554_432 },
             NullLoggerFactory.Instance);
 
-        using var package = SchemaPackageWithFalsifiedPaddingLength(realPaddingBytes: 200_000);
+        using var package = SchemaPackageWithInconsistentStoredMetadata(
+            realPaddingBytes: 200_000,
+            matchTruncatedChecksum: true);
 
         var outcome = await installer.InstallAsync(package, CancellationToken.None);
 
-        outcome.Succeeded.Should().BeFalse(
-            "padding.txt declares a 1-byte expansion but really expands past the limit; extraction must still stop it");
-        outcome.Error.Should().Contain("1000",
-            "the specific expansion-limit message must reach the caller, not the generic install-failed fallback");
+        outcome.Succeeded.Should().BeFalse();
+        outcome.Error.Should().Contain("inconsistent stored metadata",
+            "the structural rejection must reach the caller, not the generic install-failed fallback");
 
         Directory.Exists(Path.Combine(_pluginFolder, ProtobufSchemaFolderLoader.FolderName, "demo"))
-            .Should().BeFalse("a package whose real expansion exceeds the limit must never be published");
+            .Should().BeFalse("a package with inconsistent stored metadata must never be published");
+    }
+
+    [Test]
+    public async Task Rejects_A_Package_Whose_Entry_Checksum_Does_Not_Match()
+    {
+        using var package = SchemaPackageWithCorruptedEntryChecksum();
+
+        var outcome = await CreateInstaller().InstallAsync(package, CancellationToken.None);
+
+        outcome.Succeeded.Should().BeFalse();
+        outcome.Error.Should().Contain("checksum");
+
+        Directory.Exists(Path.Combine(_pluginFolder, ProtobufSchemaFolderLoader.FolderName, "demo"))
+            .Should().BeFalse("a package with a corrupted entry must never be published");
     }
 
     [Test]

@@ -137,31 +137,31 @@ Verify:     python scripts/legal/notices.py check
     Source: https://asp.net/
     Texts: MIT License (generic text); Microsoft.AspNetCore app packages third-party notices
 
-  Microsoft.AspNetCore.Authentication.OpenIdConnect 10.0.15
+  Microsoft.AspNetCore.Authentication.OpenIdConnect 10.0.16
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://asp.net/
     Texts: MIT License (generic text); Microsoft.AspNetCore app packages third-party notices
 
-  Microsoft.AspNetCore.Authorization 10.0.15
+  Microsoft.AspNetCore.Authorization 10.0.16
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://asp.net/
     Texts: MIT License (generic text); Microsoft.AspNetCore app packages third-party notices
 
-  Microsoft.AspNetCore.Components.Authorization 10.0.15
+  Microsoft.AspNetCore.Components.Authorization 10.0.16
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://asp.net/
     Texts: Microsoft.AspNetCore.Components packages third-party notices; MIT License (generic text)
 
-  Microsoft.AspNetCore.Components.Forms 10.0.15
+  Microsoft.AspNetCore.Components.Forms 10.0.16
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://asp.net/
     Texts: Microsoft.AspNetCore.Components packages third-party notices; MIT License (generic text)
 
-  Microsoft.AspNetCore.Components.Web 10.0.15
+  Microsoft.AspNetCore.Components.Web 10.0.16
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://asp.net/
@@ -179,55 +179,55 @@ Verify:     python scripts/legal/notices.py check
     Source: https://asp.net/
     Texts: Microsoft.AspNetCore.Components packages third-party notices; MIT License (generic text)
 
-  Microsoft.AspNetCore.Components.WebView 10.0.15
+  Microsoft.AspNetCore.Components.WebView 10.0.16
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://asp.net/
     Texts: Microsoft.AspNetCore.Components packages third-party notices; MIT License (generic text)
 
-  Microsoft.AspNetCore.Components 10.0.15
+  Microsoft.AspNetCore.Components 10.0.16
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://asp.net/
     Texts: Microsoft.AspNetCore.Components packages third-party notices; MIT License (generic text)
 
-  Microsoft.AspNetCore.Metadata 10.0.15
+  Microsoft.AspNetCore.Metadata 10.0.16
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://asp.net/
     Texts: MIT License (generic text); Microsoft.AspNetCore app packages third-party notices
 
-  Microsoft.Bcl.Cryptography 10.0.2
+  Microsoft.Bcl.Cryptography 10.0.16
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://dot.net/
-    Texts: MIT License (generic text); Microsoft.Extensions, System and cryptography packages third-party notices
+    Texts: Microsoft.Bcl.Cryptography package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
 
-  Microsoft.Extensions.Configuration.Abstractions 11.0.0
-    Licence: MIT
-    Copyright: © Microsoft Corporation. All rights reserved.
-    Source: https://dot.net/
-    Texts: Microsoft.Extensions.Configuration package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
-
-  Microsoft.Extensions.Configuration.Binder 10.0.15
-    Licence: MIT
-    Copyright: © Microsoft Corporation. All rights reserved.
-    Source: https://dot.net/
-    Texts: MIT License (generic text); Microsoft.Extensions, System and cryptography packages third-party notices
-
-  Microsoft.Extensions.Configuration.FileExtensions 11.0.0
+  Microsoft.Extensions.Configuration.Abstractions 11.0.1
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://dot.net/
     Texts: Microsoft.Extensions.Configuration package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
 
-  Microsoft.Extensions.Configuration.Json 11.0.0
+  Microsoft.Extensions.Configuration.Binder 10.0.16
+    Licence: MIT
+    Copyright: © Microsoft Corporation. All rights reserved.
+    Source: https://dot.net/
+    Texts: Microsoft.Bcl.Cryptography package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
+
+  Microsoft.Extensions.Configuration.FileExtensions 11.0.1
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://dot.net/
     Texts: Microsoft.Extensions.Configuration package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
 
-  Microsoft.Extensions.Configuration 11.0.0
+  Microsoft.Extensions.Configuration.Json 11.0.1
+    Licence: MIT
+    Copyright: © Microsoft Corporation. All rights reserved.
+    Source: https://dot.net/
+    Texts: Microsoft.Extensions.Configuration package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
+
+  Microsoft.Extensions.Configuration 11.0.1
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://dot.net/
@@ -237,27 +237,27 @@ Verify:     python scripts/legal/notices.py check
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://dot.net/
-    Texts: Microsoft.Extensions.Configuration package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
+    Texts: Microsoft.Extensions.DependencyInjection package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
 
   Microsoft.Extensions.DependencyInjection 11.0.0
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://dot.net/
-    Texts: Microsoft.Extensions.Configuration package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
+    Texts: Microsoft.Extensions.DependencyInjection package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
 
-  Microsoft.Extensions.Diagnostics.Abstractions 10.0.15
+  Microsoft.Extensions.Diagnostics.Abstractions 10.0.16
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://dot.net/
-    Texts: MIT License (generic text); Microsoft.Extensions, System and cryptography packages third-party notices
+    Texts: Microsoft.Bcl.Cryptography package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
 
-  Microsoft.Extensions.Diagnostics 10.0.15
+  Microsoft.Extensions.Diagnostics 10.0.16
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://dot.net/
-    Texts: MIT License (generic text); Microsoft.Extensions, System and cryptography packages third-party notices
+    Texts: Microsoft.Bcl.Cryptography package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
 
-  Microsoft.Extensions.FileProviders.Abstractions 11.0.0
+  Microsoft.Extensions.FileProviders.Abstractions 11.0.1
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://dot.net/
@@ -269,11 +269,11 @@ Verify:     python scripts/legal/notices.py check
     Source: https://dot.net/
     Texts: MIT License (generic text); Microsoft.Extensions, System and cryptography packages third-party notices
 
-  Microsoft.Extensions.FileProviders.Composite 10.0.15
+  Microsoft.Extensions.FileProviders.Composite 10.0.16
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://dot.net/
-    Texts: MIT License (generic text); Microsoft.Extensions, System and cryptography packages third-party notices
+    Texts: Microsoft.Bcl.Cryptography package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
 
   Microsoft.Extensions.FileProviders.Embedded 10.0.0
     Licence: MIT
@@ -281,19 +281,19 @@ Verify:     python scripts/legal/notices.py check
     Source: https://asp.net/
     Texts: MIT License (generic text)
 
-  Microsoft.Extensions.FileProviders.Embedded 10.0.15
+  Microsoft.Extensions.FileProviders.Embedded 10.0.16
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://asp.net/
     Texts: MIT License (generic text)
 
-  Microsoft.Extensions.FileProviders.Physical 11.0.0
+  Microsoft.Extensions.FileProviders.Physical 11.0.1
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://dot.net/
     Texts: Microsoft.Extensions.Configuration package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
 
-  Microsoft.Extensions.FileSystemGlobbing 11.0.0
+  Microsoft.Extensions.FileSystemGlobbing 11.0.1
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://dot.net/
@@ -321,7 +321,7 @@ Verify:     python scripts/legal/notices.py check
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://dot.net/
-    Texts: Microsoft.Extensions.Configuration package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
+    Texts: Microsoft.Extensions.DependencyInjection package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
 
   Microsoft.Extensions.Logging.Configuration 9.0.1
     Licence: MIT
@@ -339,33 +339,39 @@ Verify:     python scripts/legal/notices.py check
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://dot.net/
-    Texts: Microsoft.Extensions.Configuration package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
+    Texts: Microsoft.Extensions.DependencyInjection package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
 
   Microsoft.Extensions.Logging 11.0.0
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://dot.net/
-    Texts: Microsoft.Extensions.Configuration package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
+    Texts: Microsoft.Extensions.DependencyInjection package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
 
-  Microsoft.Extensions.Options.ConfigurationExtensions 10.0.15
+  Microsoft.Extensions.Options.ConfigurationExtensions 10.0.16
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://dot.net/
-    Texts: MIT License (generic text); Microsoft.Extensions, System and cryptography packages third-party notices
+    Texts: Microsoft.Bcl.Cryptography package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
 
   Microsoft.Extensions.Options 11.0.0
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://dot.net/
-    Texts: Microsoft.Extensions.Configuration package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
+    Texts: Microsoft.Extensions.DependencyInjection package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
 
   Microsoft.Extensions.Primitives 11.0.0
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://dot.net/
+    Texts: Microsoft.Extensions.DependencyInjection package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
+
+  Microsoft.Extensions.Primitives 11.0.1
+    Licence: MIT
+    Copyright: © Microsoft Corporation. All rights reserved.
+    Source: https://dot.net/
     Texts: Microsoft.Extensions.Configuration package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
 
-  Microsoft.Extensions.Validation 10.0.15
+  Microsoft.Extensions.Validation 10.0.16
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://asp.net/
@@ -420,7 +426,7 @@ Verify:     python scripts/legal/notices.py check
     Source: https://github.com/Microsoft/Microsoft.IO.RecyclableMemoryStream
     Texts: MIT License (generic text)
 
-  Microsoft.JSInterop 10.0.15
+  Microsoft.JSInterop 10.0.16
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://asp.net/
@@ -605,15 +611,15 @@ Verify:     python scripts/legal/notices.py check
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://dot.net/
-    Texts: Microsoft.Extensions.Configuration package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
+    Texts: Microsoft.Extensions.DependencyInjection package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
 
   System.Diagnostics.DiagnosticSource 11.0.0
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://dot.net/
-    Texts: Microsoft.Extensions.Configuration package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
+    Texts: Microsoft.Extensions.DependencyInjection package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
 
-  System.Formats.Cbor 11.0.0
+  System.Formats.Cbor 11.0.1
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://dot.net/
@@ -625,7 +631,13 @@ Verify:     python scripts/legal/notices.py check
     Source: https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet
     Texts: MIT License (generic text)
 
-  System.IO.Pipelines 11.0.0
+  System.IO.Hashing 11.0.0
+    Licence: MIT
+    Copyright: © Microsoft Corporation. All rights reserved.
+    Source: https://dot.net/
+    Texts: Microsoft.Extensions.DependencyInjection package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
+
+  System.IO.Pipelines 11.0.1
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://dot.net/
@@ -641,27 +653,27 @@ Verify:     python scripts/legal/notices.py check
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://dot.net/
-    Texts: Microsoft.Extensions.Configuration package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
+    Texts: Microsoft.Extensions.DependencyInjection package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
 
   System.Reflection.MetadataLoadContext 11.0.0
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://dot.net/
-    Texts: Microsoft.Extensions.Configuration package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
+    Texts: Microsoft.Extensions.DependencyInjection package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
 
   System.Security.Cryptography.ProtectedData 11.0.0
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://dot.net/
-    Texts: Microsoft.Extensions.Configuration package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
+    Texts: Microsoft.Extensions.DependencyInjection package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
 
-  System.Text.Encodings.Web 11.0.0
+  System.Text.Encodings.Web 11.0.1
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://dot.net/
     Texts: Microsoft.Extensions.Configuration package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
 
-  System.Text.Json 11.0.0
+  System.Text.Json 11.0.1
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://dot.net/
@@ -671,7 +683,7 @@ Verify:     python scripts/legal/notices.py check
     Licence: MIT
     Copyright: © Microsoft Corporation. All rights reserved.
     Source: https://dot.net/
-    Texts: Microsoft.Extensions.Configuration package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
+    Texts: Microsoft.Extensions.DependencyInjection package licence (THIRD-PARTY-NOTICES.TXT); MIT License (generic text)
 
   Velopack 1.2.161
     Licence: MIT
@@ -1271,7 +1283,7 @@ Not included in a shipped build. Listed so the set is auditable.
   Meziantou.Analyzer 3.0.341
     Licence: MIT
     Source: https://github.com/meziantou/Meziantou.Analyzer
-  Microsoft.AspNetCore.Components.Analyzers 10.0.15
+  Microsoft.AspNetCore.Components.Analyzers 10.0.16
     Licence: MIT
     Source: https://asp.net/
   Microsoft.Maui.Controls.Build.Tasks 10.0.130

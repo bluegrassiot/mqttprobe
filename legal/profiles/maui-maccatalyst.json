@@ -17,15 +17,15 @@
   "inputs": {
     "files": {
       "global.json": "a4c16f708b406a9d1c56bdd74a46c730277d3e3ddc825efd6baed2e692bc60bf",
-      "Directory.Packages.props": "3589e2766dec1129caeab74ad579894697808bc3a6733e043aac145a421501d0",
+      "Directory.Packages.props": "1523292eb0947def91b836113d1d4b649cea1e4c7ea5150db3ac8d55f2e94b7b",
       "Directory.Build.props": "40c79227bebb29cfd1b9043918a97548a84ff41a3ec53c8173aa323b1b4649fe",
       ".github/actions/setup-dotnet-workload/action.yml": "e3f7736c4e8887df3019c24fea10702dcd5a6be3381679792148b66e238d0464",
-      "src/MqttProbe.Core/MqttProbe.Core.csproj": "80ed8220a9bc4e1cdbf7ff3ba46a293634a53ce36cfb3aacf11b05fe3f8d88a1",
+      "src/MqttProbe.Core/MqttProbe.Core.csproj": "db3a9b39e304f249b3ba921e799d9c0dc6b6421a18e15f16ba3b6ab4ccc2e1fb",
       "src/MqttProbe.Desktop/MqttProbe.Desktop.csproj": "83d7bdfd02fa814797b5b66b3f09bbe4bacb7585d8d849ad883b399a20cf2da7",
       "src/MqttProbe.Maui/MqttProbe.Maui.csproj": "42e5a2021b324aed964ba56ccbd0228758bbdf14ea07d4cf0ec54191f9cedfe0",
       "src/MqttProbe.PluginContracts/MqttProbe.PluginContracts.csproj": "ad64a32de96245d593d3c03f9ca581d8affce7f0d147e3947a08a6a6d2797612",
       "src/MqttProbe.UI/MqttProbe.UI.csproj": "0915a9674613a0c49b5296c5eaa08b1959c3af0baff7d4be35c8dd8af5cc5e48",
-      "src/MqttProbe.Web/MqttProbe.Web.csproj": "235a7f45c35d0d50d8201f9be0eab8475f90163eb43296aed78d687dd419eea6"
+      "src/MqttProbe.Web/MqttProbe.Web.csproj": "e524f54f33b992e22375e3a6be9392868781d06b52066e51707da8845d3c5808"
     },
     "submodules": {},
     "sdk": "10.0.403"
@@ -73,33 +73,33 @@
     },
     {
       "id": "Microsoft.AspNetCore.Authorization",
-      "version": "10.0.15",
-      "sha512": "1yF1VHbykhh+lSJpZcMlzicUqJ4J5xdexDpbTcar2w9t6Azwb74gYV8V4TYPF9UT+eBwHFSEjfHuL1ZeKMVLjA=="
+      "version": "10.0.16",
+      "sha512": "Gfj4SN0AW2deE8nzXFsBWE1gF+0IH7/HZCKSnz7U4JQYB47vlkourfkfmrKxMomShS0EofLYdpHkAx/XrvWYGw=="
     },
     {
       "id": "Microsoft.AspNetCore.Components",
-      "version": "10.0.15",
-      "sha512": "CUJ0p1AgNs7BRnpeSwNpOkSisa2hAXSDIsF/ae0xchSutaXJ1/Xo0ad8GtB1qLHG07G3BDyXPchr+WkEkvteAQ=="
+      "version": "10.0.16",
+      "sha512": "HF0pnGwjiiSYtovoBnB6gz5uzZSCwbGN+m0i54imyG48Oz9QXUXQw/oYxs5yBjAshOZ3tFQhGOYoFMWzTJJlBQ=="
     },
     {
       "id": "Microsoft.AspNetCore.Components.Analyzers",
-      "version": "10.0.15",
-      "sha512": "C59X9e1JEbJyst7jF7dYxtF2XWn5CZq0ILBsuHLcBZPzNvOqUjdb9zlBWLx5XmCfXceKmwW0F6OMhuDY1FxO5w=="
+      "version": "10.0.16",
+      "sha512": "x8GVrRop8vpuLRr2EmNSFySa2Kof0PqO3lFIkk4wPwn77i3dOXK9/cfQkfmTx+2KY3cZSjsblhSUDcLFY93PjA=="
     },
     {
       "id": "Microsoft.AspNetCore.Components.Authorization",
-      "version": "10.0.15",
-      "sha512": "dAaM1HXVcnVkZGdATMRNTlEPPemqKaIvTUrPVBy9yLrXDpealF7cdaccv6cQkU/JP8GYOcK6dbG0QepmLrihCw=="
+      "version": "10.0.16",
+      "sha512": "l94tAZijFC1+6XA98T+4bLLevVZBR2OV02e6BNpCBRLMx7NjCJEjMkmNnTXjuIhVLVmI9SyoinMvl2FxufoTpA=="
     },
     {
       "id": "Microsoft.AspNetCore.Components.Forms",
-      "version": "10.0.15",
-      "sha512": "O5DrX6kL/bbJDWN9P6jauMYd8L324CSUgWvIY0mEsbsaaj5mFcRlRS+AVSi9ukF/+tgQ6/D6O5XS2h2J5+/A9A=="
+      "version": "10.0.16",
+      "sha512": "k0/8y6HPNlR8PIWk6QHnglAdzc+/udMaa2zzKKMJFNaSYTbgPzrtq2OUBYLNzX6ZOkGwFDq+CFHEMPohNfjPSg=="
     },
     {
       "id": "Microsoft.AspNetCore.Components.Web",
-      "version": "10.0.15",
-      "sha512": "o+ANG0DKR9KyPULTqwegrr9fQr6VLJaNqIPJtDwHn4fMwC1TK+WBqujttNZFIIR6mzSLk+mBCAUaLdlWAJWgdA=="
+      "version": "10.0.16",
+      "sha512": "zMR4eTLEfhgRwQBMYFLUwujyCyG+aXm5GrGEfZ2rOBw+Ae7m9Qkq3WG2Go9lH/pqgEuHZ3xTTCs1+p+bTipvZQ=="
     },
     {
       "id": "Microsoft.AspNetCore.Components.WebView",
@@ -113,33 +113,33 @@
     },
     {
       "id": "Microsoft.AspNetCore.Metadata",
-      "version": "10.0.15",
-      "sha512": "MBSGFb/jgLXAXk6rLvRLVJb3RctI/dU7axHVMVkGZoedy9Neqt628PDdolczyCSQWN6sGayH55aggnDLlx2jrw=="
+      "version": "10.0.16",
+      "sha512": "ERqyPdCaHBEC+OUdsTYnrIQj69XHxsDnOM7MhJcZ1+plvolyJHiyaOxmeIhLcArXGtb9bzZ31vCHKpNNwVODTg=="
     },
     {
       "id": "Microsoft.Extensions.Configuration",
-      "version": "11.0.0",
-      "sha512": "VQS/GkFU9oLQmXZv0AR/zluF0YAbEAoUQ5aYMqcRc2TWeKa6m2AjInAOnDhCcoWI5a6LQUCzTcl8B3DZZaPZLg=="
+      "version": "11.0.1",
+      "sha512": "/VjBdcu01co8cRUu3MUcuqMSSXQzE03eP1r4awWVvMnuF9e8JLcEz+80NowgNtYXH4tkXM8Iqsa4onUueQq/DA=="
     },
     {
       "id": "Microsoft.Extensions.Configuration.Abstractions",
-      "version": "11.0.0",
-      "sha512": "oyBSWnEsEi9SZTiwAfuKIdVIiEZ7TvNOtdFaGqyzF9WtomNV+uZHCqhQbnz/ipjtM50BYJ4s0MWbYafolq2mAg=="
+      "version": "11.0.1",
+      "sha512": "CI0iTr43i1xSmieuS8CqlQ/8zDM8vqMaa2j7kIM7yAodxqVuC+t8J1B9WCqbJ7EGOMwSWg0lQVAP6xAANuVuVg=="
     },
     {
       "id": "Microsoft.Extensions.Configuration.Binder",
-      "version": "10.0.15",
-      "sha512": "VOjlZlv9b3woS1TcI8Ts1r2IsmsT7hqkx7o2sMSNzE5fPBGKfhJszlEIhtQVzUz4H8Uw/7Jtuj9x7wGlCUsi2A=="
+      "version": "10.0.16",
+      "sha512": "SjduvMkbc8tOVOLxsHwpouUhz4DFQQwyEgdW3u0oVz5bL2vBocUxY4flOzemFV/KTx+Hk+daPjmlbwa5OnQHjg=="
     },
     {
       "id": "Microsoft.Extensions.Configuration.FileExtensions",
-      "version": "11.0.0",
-      "sha512": "ViBZDt2Y7TfVIxiWG5HKfP1KHTzsxn7a31ikZSg/1mdOfGyGAPj278v63NOU+n4UqvaOR43t9MOCUfadSohjQA=="
+      "version": "11.0.1",
+      "sha512": "ek73qRRfVnYNfYPc0suYuVA1QgsrRfBeHREMuwauDPwmtqU7NMtd0UoA4UwTBAhuJpn9E+vX/xVY3dOlMGpX3A=="
     },
     {
       "id": "Microsoft.Extensions.Configuration.Json",
-      "version": "11.0.0",
-      "sha512": "WsNcEnVlq43lXBHAXtQg1b7job819SUf9BPtJrq44vhthL9Ijl2mkRBx5L3hIU1p2AN+wiRg47yhYj+vQxEgeQ=="
+      "version": "11.0.1",
+      "sha512": "H2sXdCb1BcdtX1Zj5IlgQ89m9UJQOBOBny/1tT2EULNkUSCqzO/ZUMpApvMmF+j5GLDkc4KNH0s15ryGrfg0TA=="
     },
     {
       "id": "Microsoft.Extensions.DependencyInjection",
@@ -153,18 +153,18 @@
     },
     {
       "id": "Microsoft.Extensions.Diagnostics",
-      "version": "10.0.15",
-      "sha512": "+FK6gPJDZ+8abQ7WAXUSxK7jgwhATzHlt3TCiO/paVwx9I8VsdHHoapugUUZNHr0Re2UFDoxpPpCp5kp6TX5iQ=="
+      "version": "10.0.16",
+      "sha512": "UQ/Okk8xCWC2vYfS5ODcY60A0RVgK79SoJuU58XCcqU77BrjfZdLOr6nwvs3VoSfaFG+TU6sWwfFNlv2TrS9pg=="
     },
     {
       "id": "Microsoft.Extensions.Diagnostics.Abstractions",
-      "version": "10.0.15",
-      "sha512": "oD1xl7uoHGnVuCEo3bjj1W3cVTMe55QVdkeis9YYdcnLfU42X58XTx6A1Sl7kiqp5LbzVrUvdy7F/mNKaOnpLg=="
+      "version": "10.0.16",
+      "sha512": "z2Xs4vOvYF2ptS0joJFza6VyOZDe8AuN+9q+e45UBvseXQmtOfr4Zjjofde2EkhqRpI2nRIGqDkr1F6cm+IEhQ=="
     },
     {
       "id": "Microsoft.Extensions.FileProviders.Abstractions",
-      "version": "11.0.0",
-      "sha512": "e3NvNYCuKZ42qlNCryuSmo+xxlhBZeS2Sh5sIPCn+wRSHc0F9N8oAC+r0ki1Yh/KMfw4H6KLh4p9u4TGWye7fw=="
+      "version": "11.0.1",
+      "sha512": "VDaQcup3yB36H7Yn9hfc6zwY1fWNNk/3rwNUpe/AzrvBUDTlIGVhsepzJkQe9iuHMwAZKjMkLrE3T+H34qr6eQ=="
     },
     {
       "id": "Microsoft.Extensions.FileProviders.Composite",
@@ -178,13 +178,13 @@
     },
     {
       "id": "Microsoft.Extensions.FileProviders.Physical",
-      "version": "11.0.0",
-      "sha512": "lHezhjI8zoTpltXwNy6QMr4/6lIhbXsAYZnCrgRDNNzMHCKvh+x95mkBVXLMzs8axrw7J5Cy21K8lM5YHCfgAw=="
+      "version": "11.0.1",
+      "sha512": "MOzDh4okptxwQ7V9551qO7FCaAE0onapFxgmceS90Tv0vfTWrBsQGJhc2/1VI7JSR3RXNt5uwDypr4lEMmaj8A=="
     },
     {
       "id": "Microsoft.Extensions.FileSystemGlobbing",
-      "version": "11.0.0",
-      "sha512": "Ycwu/y22NK/ZyJpaFRJc4FB88mjOnsttk2AVHaKgEeShq0vodXZ4FJErpMM2Jju3r3t/2VYWrcHuIxj3ZT/aow=="
+      "version": "11.0.1",
+      "sha512": "7PcrseiFGDHt8LAGL1gq8CcGvHH/64/UByj8chrbg1UpI11nIg1vxG03UgbWtMZRA36OPbHd1tft/YaN5CXbWg=="
     },
     {
       "id": "Microsoft.Extensions.Hosting.Abstractions",
@@ -223,23 +223,23 @@
     },
     {
       "id": "Microsoft.Extensions.Options.ConfigurationExtensions",
-      "version": "10.0.15",
-      "sha512": "yQX7dFAHm9xKBh2TLiA3aTrmOkgEeMRoS7UM/XuVy3CpddaluUXDIMiM8na5q6JMesH8zt3bKIDu/3hkEhVo7Q=="
+      "version": "10.0.16",
+      "sha512": "tbR8JWNJqonbjlyiFoUTbB49B8x+yBZ35kSiQuCrBw0yKbNP5MMSvPR+3lN370itNGJloIpNAEczjzFn7KoNUA=="
     },
     {
       "id": "Microsoft.Extensions.Primitives",
-      "version": "11.0.0",
-      "sha512": "HH2akbW2HeY/xeZJA5UceuQQX+1Pv/Kxrz/x4XPoH6wYDtgPIlBeOTZlQXlT+b50b1Ym/xfP+WJCX9FW4uLBXQ=="
+      "version": "11.0.1",
+      "sha512": "zaBYNedf9nbR/cezCxCbkvAanHcvonSnqZLnp0NbcxrRF4QrweXNVcJdzYgDdy17GjB8hu3D4sMWb0IOw+lh4Q=="
     },
     {
       "id": "Microsoft.Extensions.Validation",
-      "version": "10.0.15",
-      "sha512": "BYQdFlNSTKICcmE4MqQ8sBRqHDHzNuW/ofbnnjzPJV+tMT5mNUYMSmaPXMH52csP9RkJVq5dW/c38W+7xbQvpA=="
+      "version": "10.0.16",
+      "sha512": "KX83Nyn897NBgM/tHwJINWY8uPKf6F5V0CZtiJz9nqYkhzqKwGFSjc06B82ju5dCgT/6GHv0uOHjOOZ9x987+w=="
     },
     {
       "id": "Microsoft.JSInterop",
-      "version": "10.0.15",
-      "sha512": "mPbcHzcmIWGNKtZzxb6En97frT0f//rFjx0RQMXwkjxMnieiQ+qIp3hWHX95kklZHynOn4BY/FtRCIE9MfKTQQ=="
+      "version": "10.0.16",
+      "sha512": "SuzEDo/Xr9hhRS5ZjP1/5rgiXcI1UQwlSLLZjIpRA5NgDRaJkEbqrkO74qi5tr72rSr+S6kbbeqFexez9Ze+7g=="
     },
     {
       "id": "Microsoft.Maui.Controls",
@@ -323,13 +323,18 @@
     },
     {
       "id": "System.Formats.Cbor",
+      "version": "11.0.1",
+      "sha512": "8trLF3kGan4H65o4+Rim1nRKZ7G8asrujlhzaJHtPBsbNYhgZH90c+UvimY7ctoMcXxnc/AjPzc0RB7qortkfA=="
+    },
+    {
+      "id": "System.IO.Hashing",
       "version": "11.0.0",
-      "sha512": "2ULEPU67LRt4YVwBnCk1OhjsJspIBzg1JlDkN2hnZm9im3fC9bSbVQorLraOIcLMlA6/8eWQG1fjTpurHkIFZw=="
+      "sha512": "U+Bv2qCYt6eONi+arSP0QIp4uTO6os6uceBsqiAwruZ+Wo2HrRhO/0tj38M9URJtS+4DhAtT3ka2TGNFYsnhyQ=="
     },
     {
       "id": "System.IO.Pipelines",
-      "version": "11.0.0",
-      "sha512": "F3biHUDT5JWIKhEcZrRjKuYy7XGZOe3GOU2N6rSOQeZBx+Ko/PY7K+VaC3BwD+ofQ9k0MXIhEB7uqJSRkZAkQQ=="
+      "version": "11.0.1",
+      "sha512": "feMBVdqRSSusRELiA8eS5GTUUbo3nacQMsqlLteqQ1BLkHoW960jgcW8fSwYr483UWn2QL6cZfpp7FFqmvu1tw=="
     },
     {
       "id": "System.Reflection.Metadata",
@@ -343,13 +348,13 @@
     },
     {
       "id": "System.Text.Encodings.Web",
-      "version": "11.0.0",
-      "sha512": "yNdu/KHBHq1rCu0d6TwKWNL1SvomZB4c/S0l4XKF1PX0gOIlPfnGVeBg7sQ3dmgy5e3UA+JGidak3abyBdlYAQ=="
+      "version": "11.0.1",
+      "sha512": "v392Ljqdp5GlxJocaEJ+h0md6vf/7aBhSAYki0rMXw4KzZDkhFT6QdVy8njfdrl8T5Xy48GDa0QB0UTgYYzG8g=="
     },
     {
       "id": "System.Text.Json",
-      "version": "11.0.0",
-      "sha512": "hyLfq7fRYbq8m3ENGqgEYkqxLeLx2xmNMlf6UG1a7RQo9OsTsfm4Ch/E6O+A5vYQ2ThneLUn1CHF644lmH5QhA=="
+      "version": "11.0.1",
+      "sha512": "kG6MwRvVAzYZyiGYddvC9vqL5FXJva0nGCW69oAsCmWh3zxipvz2QC78o+Z42wH8lSCI4E7vP4Hk9TvhcLmCwA=="
     },
     {
       "id": "System.Threading.RateLimiting",

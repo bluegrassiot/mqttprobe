@@ -283,6 +283,18 @@ public sealed class PluginPackageArchiveReaderTests
     }
 
     [Test]
+    public async Task Rejects_A_Manifest_That_Exceeds_The_Manifest_Size_Limit()
+    {
+        using var package = ArchiveWith(
+            (PluginManifestValidator.FileName,
+                PluginManifestJson("demo", "1.0.0", name: new string('a', 70_000))));
+
+        var result = await ReadAsync(package);
+
+        Failure(result).Error.Should().Contain("manifest exceeds");
+    }
+
+    [Test]
     public async Task Returns_Manifest_Validation_Failures_Through_Failure()
     {
         using var package = ArchiveWith(
@@ -374,19 +386,136 @@ public sealed class PluginPackageArchiveReaderTests
     }
 
     [Test]
-    public async Task Throws_The_Specific_Exception_When_Actual_Expansion_Exceeds_The_Limit()
+    public async Task Rejects_Inconsistent_Stored_Metadata_Before_Extracting()
     {
-        using var package = PluginPackageTestData.SchemaPackageWithFalsifiedPaddingLength(realPaddingBytes: 200_000);
+        using var package = PluginPackageTestData.SchemaPackageWithInconsistentStoredMetadata(
+            realPaddingBytes: 200_000,
+            matchTruncatedChecksum: true);
         var reader = CreateReader(limits: new PluginArchiveLimits
         {
             MaxUncompressedBytes = 1_000,
             MaxCompressedBytes = 33_554_432
         });
 
-        var act = async () => await ReadAsync(package, reader);
+        var result = await ReadAsync(package, reader);
 
-        await act.Should().ThrowAsync<PluginPackageExpansionLimitExceededException>()
-            .WithMessage("Package expands to more than the permitted 1000 uncompressed bytes.");
+        Failure(result).Error.Should().Contain("inconsistent stored metadata");
+        Directory.Exists(_extractPath).Should().BeFalse(
+            "inconsistent central directory metadata must be rejected before any entry is extracted");
+    }
+
+    [Test]
+    public async Task Rejects_Inconsistent_Zip64_Stored_Metadata_Using_Resolved_Sizes()
+    {
+        using var package = PluginPackageTestData.SchemaPackageWithZip64StoredMetadata(inconsistentSizes: true);
+
+        var result = await ReadAsync(package);
+
+        Failure(result).Error.Should().Contain("inconsistent stored metadata");
+    }
+
+    [Test]
+    public async Task Rejects_Unresolved_Zip64_Size_Sentinel()
+    {
+        using var package = PluginPackageTestData.SchemaPackageWithUnresolvedZip64SizeSentinel();
+
+        var act = async () => await ReadAsync(package);
+
+        await act.Should().ThrowAsync<InvalidDataException>()
+            .WithMessage("*unresolved zip64*");
+    }
+
+    [Test]
+    public async Task Rejects_Understated_Central_Directory_Entry_Count()
+    {
+        using var package = PluginPackageTestData.SchemaPackageWithUnderstatedEntryCount();
+
+        var act = async () => await ReadAsync(package);
+
+        await act.Should().ThrowAsync<InvalidDataException>()
+            .WithMessage("*more records*");
+        Directory.Exists(_extractPath).Should().BeFalse(
+            "the central directory is validated before the manifest is opened");
+    }
+
+    [Test]
+    public async Task Accepts_A_Package_With_Central_Directory_Digital_Signature()
+    {
+        using var package = PluginPackageTestData.SchemaPackageWithCentralDirectoryDigitalSignature();
+
+        var result = await ReadAsync(package);
+
+        result.Failure.Should().BeNull();
+        File.Exists(Path.Combine(_extractPath, "demo.proto")).Should().BeTrue();
+    }
+
+    [Test]
+    public async Task Accepts_A_Package_With_An_Archive_Comment()
+    {
+        using var package = PluginPackageTestData.SchemaPackage(comment: "Packaged by the fixture builder.");
+
+        var result = await ReadAsync(package);
+
+        result.Failure.Should().BeNull();
+        File.Exists(Path.Combine(_extractPath, "demo.proto")).Should().BeTrue();
+    }
+
+    [Test]
+    public async Task Accepts_A_Package_That_Mixes_Stored_And_Deflated_Entries()
+    {
+        using var package = PluginPackageTestData.SchemaPackageWithMixedCompression();
+
+        var result = await ReadAsync(package);
+
+        result.Failure.Should().BeNull();
+        File.Exists(Path.Combine(_extractPath, "demo.proto")).Should().BeTrue();
+    }
+
+    [Test]
+    public async Task Accepts_A_Size_Only_Zip64_Package_When_Classic_Fields_Match()
+    {
+        using var package = PluginPackageTestData.SchemaPackageWithSizeOnlyZip64StoredMetadata();
+
+        var result = await ReadAsync(package);
+
+        result.Failure.Should().BeNull();
+        File.Exists(Path.Combine(_extractPath, "demo.proto")).Should().BeTrue();
+    }
+
+    [Test]
+    public async Task Rejects_Size_Only_Zip64_When_Classic_Count_Disagrees()
+    {
+        using var package = PluginPackageTestData.SchemaPackageWithSizeOnlyZip64StoredMetadata(
+            disagreeingClassicCount: true);
+
+        var act = async () => await ReadAsync(package);
+
+        await act.Should().ThrowAsync<InvalidDataException>()
+            .WithMessage("*classic footer*");
+        Directory.Exists(_extractPath).Should().BeFalse(
+            "the classic footer and zip64 directory must agree before extraction");
+    }
+
+    [Test]
+    public async Task Accepts_A_Zip64_Package_With_Resolved_Stored_Sizes()
+    {
+        using var package = PluginPackageTestData.SchemaPackageWithZip64StoredMetadata();
+
+        var result = await ReadAsync(package);
+
+        result.Failure.Should().BeNull();
+        File.Exists(Path.Combine(_extractPath, "demo.proto")).Should().BeTrue();
+    }
+
+    [Test]
+    public async Task Rejects_A_Package_Whose_Entry_Checksum_Does_Not_Match()
+    {
+        using var package = PluginPackageTestData.SchemaPackageWithCorruptedEntryChecksum();
+
+        var act = async () => await ReadAsync(package);
+
+        await act.Should().ThrowAsync<PluginPackageIntegrityException>()
+            .WithMessage("*checksum*");
     }
 
     [Test]

@@ -129,7 +129,7 @@
     "MessagePackAnalyzer@3.1.12": {
       "applicability": "build"
     },
-    "Microsoft.AspNetCore.Components.Analyzers@10.0.15": {
+    "Microsoft.AspNetCore.Components.Analyzers@10.0.16": {
       "applicability": "build"
     },
     "Microsoft.Maui.Controls.Build.Tasks@10.0.130": {

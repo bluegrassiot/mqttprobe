@@ -13,7 +13,7 @@
   "inputs": {
     "files": {
       "global.json": "a4c16f708b406a9d1c56bdd74a46c730277d3e3ddc825efd6baed2e692bc60bf",
-      "Directory.Packages.props": "9b5806f8d2948cdd4deadea1f0c52be1996a5663f2beb6997889139d382fa601",
+      "Directory.Packages.props": "1523292eb0947def91b836113d1d4b649cea1e4c7ea5150db3ac8d55f2e94b7b",
       "Directory.Build.props": "40c79227bebb29cfd1b9043918a97548a84ff41a3ec53c8173aa323b1b4649fe",
       ".github/actions/setup-dotnet-workload/action.yml": "e3f7736c4e8887df3019c24fea10702dcd5a6be3381679792148b66e238d0464",
       "src/MqttProbe.Core/MqttProbe.Core.csproj": "db3a9b39e304f249b3ba921e799d9c0dc6b6421a18e15f16ba3b6ab4ccc2e1fb",
@@ -21,7 +21,7 @@
       "src/MqttProbe.Maui/MqttProbe.Maui.csproj": "42e5a2021b324aed964ba56ccbd0228758bbdf14ea07d4cf0ec54191f9cedfe0",
       "src/MqttProbe.PluginContracts/MqttProbe.PluginContracts.csproj": "ad64a32de96245d593d3c03f9ca581d8affce7f0d147e3947a08a6a6d2797612",
       "src/MqttProbe.UI/MqttProbe.UI.csproj": "0915a9674613a0c49b5296c5eaa08b1959c3af0baff7d4be35c8dd8af5cc5e48",
-      "src/MqttProbe.Web/MqttProbe.Web.csproj": "235a7f45c35d0d50d8201f9be0eab8475f90163eb43296aed78d687dd419eea6"
+      "src/MqttProbe.Web/MqttProbe.Web.csproj": "e524f54f33b992e22375e3a6be9392868781d06b52066e51707da8845d3c5808"
     },
     "submodules": {},
     "sdk": "10.0.403"
@@ -74,13 +74,13 @@
     },
     {
       "id": "Microsoft.AspNetCore.Authentication.OpenIdConnect",
-      "version": "10.0.15",
-      "sha512": "e+YnssZ13Vs9wMi4Jvw+nA46oh+0I3bZKASmASHX4x2IQh4Ns9ilcNw30YC1lnyMLF6mIF4Fe7U0Mn0WJbr3Hg=="
+      "version": "10.0.16",
+      "sha512": "ZGiRwgNTklefif150ZtBZb3W8ZtJ/xIks3w1lyYU/Z8zu0Hr+7kmjVvVmf/pYAWj5QtMq/ZcUXLOxstmWW6JBg=="
     },
     {
       "id": "Microsoft.Bcl.Cryptography",
-      "version": "10.0.2",
-      "sha512": "LG9Yll3B5aNpxv0+D47g6LiOiKBIlodhcHdQwcYzo8VeexFLGqx5ymetmA2aBRyo9cCcWsQWrFsdbsr8LvmWDw=="
+      "version": "10.0.16",
+      "sha512": "RwBTKBhOWE9vu8iX9RQPoEooRSaBwGdQMK+fRRjzan21cmjstnitC5d31xmxzdtXnpxXSFVhw1GZFOIo7NTHkA=="
     },
     {
       "id": "Microsoft.Extensions.DependencyInjection.Abstractions",
@@ -169,8 +169,8 @@
     },
     {
       "id": "System.Formats.Cbor",
-      "version": "11.0.0",
-      "sha512": "2ULEPU67LRt4YVwBnCk1OhjsJspIBzg1JlDkN2hnZm9im3fC9bSbVQorLraOIcLMlA6/8eWQG1fjTpurHkIFZw=="
+      "version": "11.0.1",
+      "sha512": "8trLF3kGan4H65o4+Rim1nRKZ7G8asrujlhzaJHtPBsbNYhgZH90c+UvimY7ctoMcXxnc/AjPzc0RB7qortkfA=="
     },
     {
       "id": "System.IO.Hashing",

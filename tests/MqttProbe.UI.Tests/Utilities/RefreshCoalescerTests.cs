@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using MqttProbe.UI.Tests.TestHelpers;
 using MqttProbe.UI.Utilities;
 
@@ -39,23 +40,58 @@ public class RefreshCoalescerTests
     }
 
     [Test]
-    public async Task BurstOfRequests_RefreshesAtTheWindowRate()
+    public async Task Request_RightAfterARefresh_WaitsOutAFullWindow()
     {
         var refreshes = 0;
-        var requests = 0;
-        using var coalescer = CreateCoalescer(windowMs: 50, () => Interlocked.Increment(ref refreshes));
-
-        var deadline = Environment.TickCount64 + 300;
-        while (Environment.TickCount64 < deadline)
+        var firstRefreshAt = 0L;
+        var secondRefreshAt = 0L;
+        RefreshCoalescer? active = null;
+        using var coalescer = CreateCoalescer(windowMs: 300, () =>
         {
-            Interlocked.Increment(ref requests);
-            coalescer.Request();
-            await Task.Delay(5);
+            var refresh = Interlocked.Increment(ref refreshes);
+            if (refresh == 1)
+            {
+                Volatile.Write(ref firstRefreshAt, Stopwatch.GetTimestamp());
+                active!.Request();
+            }
+            else if (refresh == 2)
+            {
+                Volatile.Write(ref secondRefreshAt, Stopwatch.GetTimestamp());
+            }
+        });
+        active = coalescer;
+
+        coalescer.Request();
+        var bothRefreshesRan = await WaitUntilAsync(
+            () => Volatile.Read(ref secondRefreshAt) != 0, TimeSpan.FromSeconds(5));
+        bothRefreshesRan.Should().BeTrue();
+
+        var elapsed = Stopwatch.GetElapsedTime(
+            Volatile.Read(ref firstRefreshAt), Volatile.Read(ref secondRefreshAt));
+        elapsed.Should().BeGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(200),
+            "a request made after the refresh callback starts still waits out a fresh window");
+    }
+
+    [Test]
+    public void BurstOfRequests_RefreshesAtTheWindowRate()
+    {
+        var refreshes = 0;
+        // The window never elapses on its own, so each explicit tick stands in for one window.
+        using var coalescer = CreateCoalescer(windowMs: 600_000, () => Interlocked.Increment(ref refreshes));
+
+        const int windows = 6;
+        const int requestsPerWindow = 5;
+        for (var window = 0; window < windows; window++)
+        {
+            for (var i = 0; i < requestsPerWindow; i++)
+                coalescer.Request();
+
+            coalescer.Tick();
         }
 
-        Volatile.Read(ref requests).Should().BeGreaterThan(15);
-        Volatile.Read(ref refreshes).Should().BeInRange(1, 12,
-            "a burst trickles at the window rate rather than one refresh per request");
+        Volatile.Read(ref refreshes).Should().Be(windows,
+            "a burst of {0} requests trickles at the window rate rather than one refresh per request",
+            windows * requestsPerWindow);
     }
 
     [Test]

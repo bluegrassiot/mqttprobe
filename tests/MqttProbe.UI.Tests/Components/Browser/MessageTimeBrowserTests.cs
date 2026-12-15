@@ -82,6 +82,14 @@ public class MessageTimeBrowserTests : BunitTestContext
         return (provider, browser);
     }
 
+    // MudTable owns row selection and republishes the list before the detail view renders, so the
+    // detail elements are only queryable once the renderer has applied the click.
+    private static void OpenDetails(IRenderedComponent<PayloadBrowser> browser, int index = 0)
+    {
+        browser.FindAll(".payload-row")[index].Click();
+        browser.WaitForAssertion(() => browser.FindAll(".pb-received-instant").Should().ContainSingle());
+    }
+
     private static string Text(IElement element) =>
         string.Join(' ', element.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
@@ -138,7 +146,7 @@ public class MessageTimeBrowserTests : BunitTestContext
         _messages = [Message("first")];
         var (provider, browser) = RenderBrowser();
 
-        browser.FindAll(".payload-row")[0].Click();
+        OpenDetails(browser);
 
         Text(browser.Find(".pb-received-instant")).Should().Be("2026-10-29 22:41:07.123");
         Text(browser.Find("[data-received-zone]")).Should().Be("UTC");
@@ -158,14 +166,18 @@ public class MessageTimeBrowserTests : BunitTestContext
     {
         _messages = [Message("first")];
         var (provider, browser) = RenderBrowser();
-        browser.FindAll(".payload-row")[0].Click();
+        OpenDetails(browser);
 
         var zone = browser.WaitForElement("[data-received-zone]");
         zone.Focus();
-        provider.WaitForAssertion(() => provider.FindAll(".mud-tooltip.mud-popover-open").Should().ContainSingle());
+        provider.WaitForAssertion(
+            () => provider.FindAll(".mud-tooltip.mud-popover-open").Should().ContainSingle(),
+            TimeSpan.FromSeconds(5));
 
         zone.Blur();
-        provider.WaitForAssertion(() => provider.FindAll(".mud-tooltip.mud-popover-open").Should().BeEmpty());
+        provider.WaitForAssertion(
+            () => provider.FindAll(".mud-tooltip.mud-popover-open").Should().BeEmpty(),
+            TimeSpan.FromSeconds(5));
     }
 
     [Test]
@@ -183,7 +195,7 @@ public class MessageTimeBrowserTests : BunitTestContext
         var time = RowTimes(browser).Should().ContainSingle().Subject;
         time.Should().MatchRegex(@"^\d{2}:\d{2}:\d{2}\.\d{3} (AM|PM)$");
 
-        browser.FindAll(".payload-row")[0].Click();
+        OpenDetails(browser);
 
         Text(browser.Find(".pb-received-instant")).Should().Be($"2026-10-29 {time}");
     }
@@ -246,7 +258,7 @@ public class MessageTimeBrowserTests : BunitTestContext
         RowTimes(browser).Should().Equal("0 ms", "1m 05.500s", "2h 03m 04.005s", "1d 02h 00m 00.000s");
         Text(browser.Find("[data-time-header-meta]")).Should().Be("from first message");
 
-        browser.FindAll(".payload-row")[1].Click();
+        OpenDetails(browser, 1);
         Text(browser.Find(".pb-received-instant")).Should().Be("2026-10-29 22:41:08.123");
     }
 
@@ -332,7 +344,7 @@ public class MessageTimeBrowserTests : BunitTestContext
         module.Invocations.Count(invocation => invocation.Identifier == "formatInstants")
             .Should().Be(1, "one batch formats the visible rows and must not loop on its own render");
 
-        browser.FindAll(".payload-row")[0].Click();
+        OpenDetails(browser);
 
         Text(browser.Find(".pb-received-instant")).Should().Be("2026-10-29 06:41:07.123 PM");
         Text(browser.Find("[data-received-zone]")).Should().Be("EDT");
@@ -357,7 +369,7 @@ public class MessageTimeBrowserTests : BunitTestContext
         browser.Find("[data-time-header-meta]").GetAttribute("title")
             .Should().Contain("Waiting for this device's time zone");
 
-        browser.FindAll(".payload-row")[0].Click();
+        OpenDetails(browser);
 
         browser.Find("[data-time-pending]").TextContent.Trim().Should().Be(MessageTimeDisplay.PendingMarker);
         Text(browser.Find(".pb-received-zone-name")).Should().Be("Waiting for local time");
@@ -426,7 +438,7 @@ public class MessageTimeBrowserTests : BunitTestContext
         var (provider, browser) = RenderBrowser();
         browser.WaitForAssertion(() => formatter.Calls.Should().ContainSingle());
 
-        browser.FindAll(".payload-row")[0].Click();
+        OpenDetails(browser);
         browser.Find("[data-time-pending]").TextContent.Trim().Should().Be(MessageTimeDisplay.PendingMarker);
         Text(browser.Find(".pb-received-zone-name")).Should().Be("Waiting for local time");
         browser.Markup.Should().NotContain("22:41:07.123");
@@ -644,7 +656,7 @@ public class MessageTimeBrowserTests : BunitTestContext
         var (_, browser) = RenderBrowser();
 
         browser.WaitForAssertion(() => RowTimes(browser).Should().Equal("22:41:07.123"));
-        browser.FindAll(".payload-row")[0].Click();
+        OpenDetails(browser);
         browser.WaitForAssertion(() =>
             Text(browser.Find(".pb-received-instant")).Should().Be("2026-10-29 22:41:07.123"));
         Text(browser.Find("[data-received-zone]")).Should().Be("UTC");

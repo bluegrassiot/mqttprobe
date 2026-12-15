@@ -55,7 +55,11 @@ public sealed class TopicBrowserIconKeyTests : BunitTestContext
         var cut = Render<TopicBrowser>();
         EnsureMudProviders();
         if (expandAll)
+        {
             cut.FindAll(".mud-toolbar button")[0].Click();
+            cut.WaitForAssertion(() => cut.FindAll(".topic-tree-row[aria-expanded='true']")
+                .Should().NotBeEmpty("Expand all should render the child rows"));
+        }
 
         return cut;
     }
@@ -63,9 +67,17 @@ public sealed class TopicBrowserIconKeyTests : BunitTestContext
     private static void OpenIconKey(IRenderedComponent<TopicBrowser> cut) =>
         cut.Find(".topic-icon-key-toggle").Click();
 
-    private static IElement RowWithLabel(IRenderedComponent<TopicBrowser> cut, string label) =>
-        cut.FindAll(".topic-tree-row")
-            .Single(row => row.QuerySelector(".flex-grow-1")!.TextContent.Trim() == label);
+    private static IElement RowWithLabel(IRenderedComponent<TopicBrowser> cut, string label)
+    {
+        cut.WaitForAssertion(() => cut.FindAll(".topic-tree-row")
+            .Any(row => RowLabel(row) == label)
+            .Should().BeTrue("the tree should show the {0} row", label));
+
+        return cut.FindAll(".topic-tree-row").Single(row => RowLabel(row) == label);
+    }
+
+    private static string RowLabel(IElement row) =>
+        row.QuerySelector(".flex-grow-1")!.TextContent.Trim();
 
     private static string RowGlyph(IRenderedComponent<TopicBrowser> cut, string label) =>
         TopicIconShape.Of(RowWithLabel(cut, label).QuerySelector(".topic-node-icon")!);
@@ -277,8 +289,8 @@ public sealed class TopicBrowserIconKeyTests : BunitTestContext
         OpenIconKey(first);
         OpenIconKey(second);
 
-        var firstId = KeyId(first);
-        var secondId = KeyId(second);
+        var firstId = first.WaitForElement(".topic-icon-key").Id;
+        var secondId = second.WaitForElement(".topic-icon-key").Id;
 
         firstId.Should().NotBeNullOrWhiteSpace();
         firstId.Should().NotBe(secondId, "two mounted browsers must never share one DOM id");

@@ -53,6 +53,9 @@
         <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       </PackageReference>
       <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" />
+      <!-- Direct pin to the patched build: Microsoft.IdentityModel.Tokens 8.25.0 still
+           asks for Microsoft.Bcl.Cryptography 10.0.2 (GHSA-jhxf-6qff-p2jg). -->
+      <PackageReference Include="Microsoft.Bcl.Cryptography" />
       <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" />
       <PackageReference Include="SonarAnalyzer.CSharp">
         <PrivateAssets>all</PrivateAssets>

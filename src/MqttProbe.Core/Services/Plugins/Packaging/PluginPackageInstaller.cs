@@ -55,6 +55,10 @@ public sealed class PluginPackageInstaller
         {
             return PluginInstallOutcome.Fail(ex.Message);
         }
+        catch (PluginPackageIntegrityException ex)
+        {
+            return PluginInstallOutcome.Fail(ex.Message);
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Plugin install failed.");

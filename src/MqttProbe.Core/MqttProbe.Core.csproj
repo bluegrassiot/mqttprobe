@@ -30,6 +30,7 @@
           <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
         <PackageReference Include="System.Formats.Cbor" />
+        <PackageReference Include="System.IO.Hashing" />
         <PackageReference Include="System.Reflection.MetadataLoadContext" />
         <PackageReference Include="System.Threading.RateLimiting" />
     </ItemGroup>
